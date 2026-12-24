@@ -2,13 +2,30 @@
 //! instalada com a assinatura da chave do mantenedor (`plugins.updater` em
 //! `tauri.conf.json`).
 
+use std::time::Duration;
+
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_updater::{Update, UpdaterExt};
+use tokio::sync::{RwLock, RwLockReadGuard};
 
 use crate::db::Database;
 use crate::error::{Error, Result};
 use crate::{demo, offline, play, tools};
+
+/// O que não pode ser cortado no meio segura a leitura; instalar pede a escrita.
+static GATE: RwLock<()> = RwLock::const_new(());
+/// Sem limite, uma conexão parada deixaria o aviso baixando para sempre.
+const DOWNLOAD_LIMIT: Duration = Duration::from_secs(600);
+const CHECK_LIMIT: Duration = Duration::from_secs(30);
+
+/// Segure o que isto devolve enquanto houver uma ferramenta de loja com o login no
+/// disco ou um save sendo copiado ou trocado. Falha se a Arcádia já está instalando
+/// a versão nova.
+pub fn work() -> Result<RwLockReadGuard<'static, ()>> {
+    GATE.try_read()
+        .map_err(|_| Error::Action("A Arcádia está sendo atualizada.".into()))
+}
 
 #[derive(Serialize)]
 pub struct Available {
@@ -28,6 +45,7 @@ async fn find(app: &AppHandle) -> Result<Option<Update>> {
     let handle = app.clone();
     let updater = app
         .updater_builder()
+        .timeout(CHECK_LIMIT)
         // O instalador fecha a Arcádia: as ferramentas das lojas saem junto.
         .on_before_exit(move || {
             tools::stop_all();
@@ -49,6 +67,12 @@ pub async fn check(app: &AppHandle) -> Result<Option<Available>> {
     Ok(find(app).await?.map(|update| Available {
         version: update.version,
     }))
+}
+
+fn working() -> Error {
+    Error::Action(
+        "Espere a Arcádia terminar de sincronizar ou de copiar saves antes de atualizar.".into(),
+    )
 }
 
 /// Instalar fecha a Arcádia: com um jogo aberto a sessão se perderia, e um download
@@ -79,11 +103,17 @@ fn idle(app: &AppHandle) -> Result<()> {
 /// abre de novo.
 pub async fn install(app: &AppHandle) -> Result<()> {
     idle(app)?;
-    let Some(update) = find(app).await? else {
+    if GATE.try_write().is_err() {
+        return Err(working());
+    }
+    let Some(mut update) = find(app).await? else {
         return Ok(());
     };
+    update.timeout = Some(DOWNLOAD_LIMIT);
     let bytes = update.download(|_, _| {}, || {}).await.map_err(failed)?;
-    // O download demora: um jogo pode ter sido aberto no meio.
+    // O download demora: algo pode ter começado no meio. Daqui até o app fechar,
+    // nada novo começa.
+    let _gate = GATE.try_write().map_err(|_| working())?;
     idle(app)?;
     update.install(bytes).map_err(failed)
 }
@@ -100,6 +130,16 @@ mod tests {
         let updater = &conf["plugins"]["updater"];
         assert!(!updater["pubkey"].as_str().unwrap().is_empty());
         assert_eq!(updater["requireSignedVersion"], true);
+    }
+
+    #[test]
+    fn waits_for_what_is_using_logins_or_saves() {
+        let doing = work().unwrap();
+        assert!(GATE.try_write().is_err());
+        drop(doing);
+        let installing = GATE.try_write().unwrap();
+        assert!(work().is_err());
+        drop(installing);
     }
 
     #[test]

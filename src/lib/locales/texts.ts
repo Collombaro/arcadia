@@ -700,6 +700,8 @@ export const TEXTS: [string, string, string][] = [
 
 // Frases que o motor do app manda prontas (src-tauri/src).
 export const ENGINE: [string, string, string][] = [
+  ["Espere a Arcádia terminar de sincronizar ou de copiar saves antes de atualizar.", "Wait for Arcádia to finish syncing or backing up saves before updating.", "Espera a que Arcádia termine de sincronizar o de copiar partidas antes de actualizar."],
+  ["A Arcádia está sendo atualizada.", "Arcádia is being updated.", "Arcádia se está actualizando."],
   ["Não foi possível atualizar a Arcádia. Confira a internet e tente de novo.", "Couldn't update Arcádia. Check your connection and try again.", "No se pudo actualizar Arcádia. Comprueba la conexión e inténtalo de nuevo."],
   ["Feche o jogo e espere a cópia dos saves antes de atualizar a Arcádia.", "Close the game and wait for the saves to be backed up before updating Arcádia.", "Cierra el juego y espera a que se copien las partidas antes de actualizar Arcádia."],
   ["Espere o download terminar, ou pause, antes de atualizar a Arcádia.", "Wait for the download to finish, or pause it, before updating Arcádia.", "Espera a que termine la descarga, o ponla en pausa, antes de actualizar Arcádia."],
