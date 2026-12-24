@@ -41,7 +41,7 @@ npm run tauri build    # gera o instalador em src-tauri/target/release/bundle/ns
 
 `npm run sidecars` baixa as ferramentas das lojas com versão e SHA-256 fixados em `scripts/fetch-sidecars.mjs`. Os comandos acima já fazem isso.
 
-Os comentários e as mensagens de erro do código são em português; as mensagens de commit, em inglês. O guia para contribuir é o [CLAUDE.md](CLAUDE.md).
+Os comentários e as mensagens de erro do código são em português; as mensagens de commit, em inglês. Para mandar uma mudança, leia [CONTRIBUTING.pt-BR.md](CONTRIBUTING.pt-BR.md).
 
 ## Onde fica cada coisa
 

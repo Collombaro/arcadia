@@ -41,7 +41,7 @@ npm run tauri build    # writes the installer to src-tauri/target/release/bundle
 
 `npm run sidecars` downloads the store tools with the version and SHA-256 pinned in `scripts/fetch-sidecars.mjs`. The commands above already do it.
 
-Comments and error messages in the code are in Portuguese; commit messages are in English. The contributor guide is [CLAUDE.md](CLAUDE.md), also in Portuguese.
+Comments and error messages in the code are in Portuguese; commit messages are in English. To send a change, read [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Where things are
 

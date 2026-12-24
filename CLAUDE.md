@@ -2,7 +2,7 @@
 
 Guia para agentes de IA e para quem contribui com a Arcádia: um app para Windows que junta as bibliotecas da Steam, GOG, Epic, Amazon Games e outras fontes. É software livre (veja [LICENSE](LICENSE)). O [README](README.pt-BR.md) explica o que o app faz.
 
-Código, comentários, mensagens de erro e documentação são em português. Nomes de identificadores e mensagens de commit são em inglês. O que apresenta o projeto para fora (README, descrição do repositório e notas de versão) existe em inglês e português: mudou um, mude o outro. No README não entra nada que envelheça: número de versão, contagem, limite de terceiros, "em teste" ou lista fechada de lojas e idiomas. Isso vai nas notas de cada versão.
+Código, comentários, mensagens de erro e documentação são em português. Nomes de identificadores e mensagens de commit são em inglês. O que apresenta o projeto para fora (README, guia de contribuição, descrição do repositório e notas de versão) existe em inglês e português: mudou um, mude o outro. No README não entra nada que envelheça: número de versão, contagem, limite de terceiros, "em teste" ou lista fechada de lojas e idiomas. Isso vai nas notas de cada versão.
 
 ## Começar
 
@@ -66,6 +66,18 @@ Dados do usuário ficam na pasta de dados do app (`%APPDATA%`), e logins no Gere
 - Nada de telemetria.
 - Bancos, logs, prints e exemplos de resposta com dados reais de alguém não entram no repositório.
 
+## Branches e pull requests
+
+O passo a passo está em [CONTRIBUTING.pt-BR.md](CONTRIBUTING.pt-BR.md). O que não pode falhar:
+
+- `main` só tem versão lançada. `develop` é a base do trabalho. Nada é enviado direto para nenhuma das duas, nem documentação.
+- Cada mudança nasce da `develop` numa branch própria (`feature/`, `fix/` ou `docs/`, com nome em inglês) e volta por pull request para a `develop`, com o modelo preenchido. Só `hotfix/` sai da `main`.
+- Agente abre o pull request e para aí: quem junta é o mantenedor, ou o agente quando o mantenedor pedir aquele pull request.
+- `.github/workflows/checks.yml` roda `npm run verificar` em todo pull request. Com ele falhando, nada é juntado.
+- O Codex revisa cada pull request pelas regras do [AGENTS.md](AGENTS.md). A revisão dele é uma opinião: confirme no código antes de mudar algo, e responda a cada ponto. Regra nova de revisão entra lá.
+- Para a `develop`, squash. Da `develop` para a `main`, merge commit.
+- Não reescreva o histórico da `main` nem da `develop`.
+
 ## Antes do commit
 
 `npm run verificar` precisa passar: versões iguais, migrações intactas, sem segredos, interface, formatação, clippy sem avisos, testes e, no Linux, a checagem para Windows. No Windows, o código já é compilado para Windows pelo clippy e pelos testes.
@@ -92,3 +104,5 @@ Vulnerabilidade encontrada por alguém de fora não deve ser descrita em issue p
 1. Auditoria acima e `npm run verificar`.
 2. Mesma versão em `package.json`, `src-tauri/Cargo.toml` e `src-tauri/tauri.conf.json`.
 3. Gere o instalador no Windows e teste a instalação por cima da versão anterior, para conferir a migração do banco.
+4. Abra o pull request da `develop` para a `main`, com as notas da versão em inglês e português.
+5. Depois de juntado, crie a tag `vX.Y.Z` na `main` e a release a partir dela, com o instalador gerado desse commit.
