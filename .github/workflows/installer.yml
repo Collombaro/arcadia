@@ -1,12 +1,15 @@
 # Gera o instalador de Windows a partir do repositório, sem depender do PC de ninguém.
 # A assinatura pela SignPath só liga quando a variável SIGNPATH_ORGANIZATION_ID existir,
 # e nunca roda em pull request. Cada pedido de assinatura espera a aprovação do mantenedor.
+# A chave das atualizações fica no ambiente `release-signing` do GitHub, e só o job que
+# assina a enxerga, depois que o mantenedor aprova a execução.
 name: Installer
 
 on:
-  # A main só recebe lançamento e hotfix.
+  # A main só recebe lançamento e hotfix. Nas branches de lançamento o instalador
+  # pode ser testado antes de chegar à main.
   push:
-    branches: [main]
+    branches: [main, 'release/**']
   workflow_dispatch:
   # Confere o próprio workflow quando ele muda, sem assinar.
   pull_request:
@@ -23,8 +26,6 @@ jobs:
     timeout-minutes: 180
     env:
       SIGN: ${{ github.event_name != 'pull_request' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
-      # A assinatura das atualizações é outra, com a chave do mantenedor, e também não roda em pull request.
-      SIGN_UPDATE: ${{ github.event_name != 'pull_request' }}
     steps:
       # Sem cache: nada de uma execução anterior entra num arquivo que vai ser assinado.
       - uses: actions/checkout@v6
@@ -107,27 +108,53 @@ jobs:
           wait-for-completion-timeout-in-seconds: 3600
           output-artifact-directory: out
 
-      # Depois da SignPath, que muda o arquivo. Sem esta assinatura a Arcádia instalada
-      # recusa a versão, então a falta da chave reprova a execução.
-      - name: Assinar a atualização
-        if: env.SIGN_UPDATE == 'true'
-        shell: pwsh
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: |
-          if (-not $env:TAURI_SIGNING_PRIVATE_KEY) { throw "Falta o segredo TAURI_SIGNING_PRIVATE_KEY." }
-          npm run tauri -- signer sign --app-version "${{ steps.version.outputs.version }}" out/Arcadia-setup.exe
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node scripts/latest-json.mjs out
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
       - name: SHA-256
         shell: pwsh
         run: |
           $hash = (Get-FileHash out/Arcadia-setup.exe -Algorithm SHA256).Hash.ToLower()
           "``$hash``  Arcadia-setup.exe" | Out-File $env:GITHUB_STEP_SUMMARY -Append
           Write-Host $hash
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Arcadia-installer
+          path: out/Arcadia-setup.exe
+          if-no-files-found: error
+
+  # Separado de propósito: compilar roda código de centenas de dependências, e a chave
+  # não pode estar ao alcance dele. Aqui também não se instala nada com scripts.
+  sign-update:
+    name: Sign update
+    needs: installer
+    if: github.event_name != 'pull_request'
+    environment: release-signing
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v8
+        with:
+          name: Arcadia-installer
+          path: out
+      # Depois da SignPath, que muda o arquivo. Sem esta assinatura a Arcádia instalada
+      # recusa a versão, então a falta da chave reprova a execução.
+      - name: Assinar a atualização
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if (-not $env:TAURI_SIGNING_PRIVATE_KEY) { throw "Falta o segredo TAURI_SIGNING_PRIVATE_KEY no ambiente release-signing." }
+          $version = node -p "require('./package.json').version"
+          npm run tauri -- signer sign --app-version $version out/Arcadia-setup.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/latest-json.mjs out
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v7
         with:
           name: Arcadia-setup
