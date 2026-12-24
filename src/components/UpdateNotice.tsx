@@ -32,7 +32,7 @@ export function UpdateNotice() {
   }
 
   return (
-    <div role="status" className="flex flex-wrap items-baseline gap-x-5 bg-panel px-8 pt-4">
+    <div role="status" className="flex flex-wrap items-baseline gap-x-5 bg-panel px-8 py-3">
       {installing ? (
         <span>{t("Baixando a versão {version}. A Arcádia fecha e abre de novo sozinha.", { version })}</span>
       ) : (
