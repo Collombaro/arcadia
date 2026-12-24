@@ -4,7 +4,11 @@
 
 One place for the games you own on stores such as Steam, GOG and Epic, plus any game you add yourself. A Windows app built with Tauri, Rust, React and SQLite, with the interface in several languages.
 
-See the screens on the [Arcádia website](https://arcadia-app.pages.dev).
+![Home screen with the last game played, a note about where you stopped and recent downloads](docs/images/home.en.jpg)
+
+![Library with the covers of games from several stores](docs/images/library.en.jpg)
+
+The pictures use a made-up library. See more on the [Arcádia website](https://arcadia-app.pages.dev).
 
 ## What it does
 

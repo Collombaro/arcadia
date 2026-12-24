@@ -4,7 +4,11 @@
 
 Um lugar só para os jogos que você tem em lojas como Steam, GOG e Epic, e para os avulsos. App para Windows feito com Tauri, Rust, React e SQLite, com a interface em vários idiomas.
 
-As telas estão no [site da Arcádia](https://arcadia-app.pages.dev).
+![Tela inicial com o último jogo, uma nota de onde você parou e os downloads recentes](docs/images/home.pt-BR.jpg)
+
+![Biblioteca com as capas de jogos de várias lojas](docs/images/library.pt-BR.jpg)
+
+As imagens usam uma biblioteca fictícia. Veja mais no [site da Arcádia](https://arcadia-app.pages.dev).
 
 ## O que faz
 
