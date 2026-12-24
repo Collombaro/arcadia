@@ -33,7 +33,7 @@ Names are in English, lowercase, with hyphens: `feature/controller-filters`. Not
 3. Run `npm run verificar`. It has to pass. The same checks run by themselves on every pull request, and nothing is merged while they fail.
 4. Open the pull request **against `develop`**, with an English title written like a commit message, and fill in the template. The description can be in English or Portuguese. Open it as a draft while the work is unfinished.
 5. Codex, OpenAI's coding agent, reviews the pull request following [AGENTS.md](AGENTS.md). Check each point it raises: fix the real ones and answer the others saying why not. To ask for another review, comment `@codex review`.
-6. The maintainer reviews and merges. Answer comments with new commits instead of rewriting the branch.
+6. The maintainer reviews and merges. The only exception is a pull request to `develop` opened by the maintainer's own Claude, which merges it once the checks pass. Everything that goes to `main` waits for the maintainer. Answer comments with new commits instead of rewriting the branch.
 7. Merge with **Squash and merge**, so each change becomes one commit on `develop`, and delete the branch.
 
 If `develop` moved and there are conflicts, merge it into your branch and run `npm run verificar` again.

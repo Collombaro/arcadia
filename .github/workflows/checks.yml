@@ -4,6 +4,9 @@ name: Checks
 on:
   pull_request:
     branches: [main, develop]
+  # Confere o resultado de cada merge e guarda o cache que os próximos pull requests usam.
+  push:
+    branches: [main, develop]
 
 permissions:
   contents: read
@@ -17,6 +20,11 @@ jobs:
     name: Checks
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      # Sem informação de depuração, compila mais rápido e o cache fica menor.
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_PROFILE_TEST_DEBUG: 0
     steps:
       - uses: actions/checkout@v6
         with:
@@ -25,5 +33,32 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: lts/*
-      - run: bash scripts/preparar-linux.sh
-      - run: npm run verificar
+      - name: Só documentação?
+        id: scope
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          docs=false
+          if [ -n "$BASE" ]; then
+            files=$(git diff --no-renames --name-only "origin/$BASE...HEAD")
+            if [ -n "$files" ] && ! grep -qvE '\.md$|^docs/|^LICENSE$' <<<"$files"; then docs=true; fi
+          fi
+          echo "docs=$docs" | tee -a "$GITHUB_OUTPUT"
+      - name: Regras do projeto, sem compilar
+        if: steps.scope.outputs.docs == 'true'
+        run: npm run verificar -- --rapido
+      - uses: actions/cache@v4
+        if: steps.scope.outputs.docs != 'true'
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+      - name: Dependências do sistema
+        if: steps.scope.outputs.docs != 'true'
+        run: bash scripts/preparar-linux.sh
+      - name: Verificação completa
+        if: steps.scope.outputs.docs != 'true'
+        run: npm run verificar

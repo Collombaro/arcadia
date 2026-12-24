@@ -33,7 +33,7 @@ Os nomes são em inglês, em minúsculas e com hífen: `feature/controller-filte
 3. Rode `npm run verificar`. Ele precisa passar. A mesma verificação roda sozinha em todo pull request, e nada é juntado enquanto ela falha.
 4. Abra o pull request **para a `develop`**, com o título em inglês, escrito como uma mensagem de commit, e preencha o modelo. A descrição pode ser em inglês ou português. Enquanto o trabalho não terminar, deixe como rascunho.
 5. O Codex, agente de código da OpenAI, revisa o pull request seguindo o [AGENTS.md](AGENTS.md). Confira cada ponto que ele levantar: corrija os reais e responda aos outros dizendo por que não. Para pedir outra revisão, comente `@codex review`.
-6. O mantenedor revisa e junta. Responda aos comentários com commits novos, sem reescrever a branch.
+6. O mantenedor revisa e junta. A única exceção é o pull request para a `develop` aberto pelo Claude do próprio mantenedor, que o junta quando a verificação passa. Tudo o que vai para a `main` espera o mantenedor. Responda aos comentários com commits novos, sem reescrever a branch.
 7. Junte com **Squash and merge**, para cada mudança virar um commit na `develop`, e apague a branch.
 
 Se a `develop` andou e há conflito, junte-a na sua branch e rode `npm run verificar` de novo.
