@@ -105,7 +105,14 @@ Vulnerabilidade encontrada por alguém de fora não deve ser descrita em issue p
 
 1. Auditoria acima e `npm run verificar`.
 2. Mesma versão em `package.json`, `src-tauri/Cargo.toml` e `src-tauri/tauri.conf.json`.
-3. Gere o instalador no Windows e teste a instalação por cima da versão anterior, para conferir a migração do banco.
+3. Gere o instalador no Windows, a partir de um clone limpo do commit que vai ser lançado. O Rust grava no executável o caminho das dependências, que inclui o nome da pasta de usuário. No PowerShell, troque esse caminho antes de compilar:
+
+   ```powershell
+   $env:CARGO_ENCODED_RUSTFLAGS = "--remap-path-prefix=$env:USERPROFILE\.cargo=cargo"
+   npm run tauri build
+   ```
+
+   Confirme que `C:\Users\` não aparece em `src-tauri/target/release/arcadia.exe`. Depois, instale por cima da versão anterior, para conferir a migração do banco.
 4. Crie `release/X.Y.Z` a partir da `develop` e abra o pull request dela para a `main`, com as notas da versão em inglês e português.
-5. Depois de juntado, crie a tag `vX.Y.Z` na `main` e a release a partir dela, com o instalador gerado desse commit.
+5. Depois de juntado, crie a tag `vX.Y.Z` na `main` e a release a partir dela, com o instalador `Arcadia-setup.exe` (o link do site depende desse nome) e o SHA-256 dele nas notas.
 6. Leve a `main` de volta para a `develop` por pull request, com merge commit.
