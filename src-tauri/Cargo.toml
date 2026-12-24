@@ -2,7 +2,7 @@
 name = "arcadia"
 version = "1.0.0"
 description = "Hub de bibliotecas de jogos: Steam, GOG, Epic e Amazon"
-authors = ["João Gabriel"]
+authors = ["Collombaro"]
 license = "GPL-3.0-or-later"
 edition = "2024"
 

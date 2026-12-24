@@ -1820,7 +1820,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let db = Database::open(&dir.path().join("t.db")).unwrap();
         let conn = &mut *db.lock();
-        save_account(conn, Store::Steam, "s", Some("João")).unwrap();
+        save_account(conn, Store::Steam, "s", Some("José")).unwrap();
         save_account(conn, Store::Gog, "g", None).unwrap();
         let steam = account(conn, Store::Steam).unwrap().unwrap().id;
         let gog = account(conn, Store::Gog).unwrap().unwrap().id;

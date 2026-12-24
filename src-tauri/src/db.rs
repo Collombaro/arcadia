@@ -100,7 +100,7 @@ mod tests {
     #[test]
     fn migrates_once_and_reopens() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("João Gabriel").join("arcadia.db");
+        let path = dir.path().join("José Conceição").join("arcadia.db");
         for _ in 0..2 {
             let db = Database::open(&path).unwrap();
             assert_eq!(schema_version(&db.lock()).unwrap(), SUPPORTED);

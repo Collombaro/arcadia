@@ -4,7 +4,11 @@
 
 Um lugar só para os jogos que você tem em lojas como Steam, GOG e Epic, e para os avulsos. App para Windows feito com Tauri, Rust, React e SQLite, com a interface em vários idiomas.
 
-As telas estão no [site da Arcádia](https://arcadia-app.pages.dev).
+![Tela inicial com o último jogo, uma nota de onde você parou e os downloads recentes](docs/images/home.pt-BR.jpg)
+
+![Biblioteca com as capas de jogos de várias lojas](docs/images/library.pt-BR.jpg)
+
+As imagens usam uma biblioteca fictícia. Veja mais no [site da Arcádia](https://arcadia-app.pages.dev).
 
 ## O que faz
 
@@ -41,7 +45,7 @@ npm run tauri build    # gera o instalador em src-tauri/target/release/bundle/ns
 
 `npm run sidecars` baixa as ferramentas das lojas com versão e SHA-256 fixados em `scripts/fetch-sidecars.mjs`. Os comandos acima já fazem isso.
 
-Os comentários e as mensagens de erro do código são em português; as mensagens de commit, em inglês. O guia para contribuir é o [CLAUDE.md](CLAUDE.md).
+Os comentários e as mensagens de erro do código são em português; as mensagens de commit, em inglês. Para mandar uma mudança, leia [CONTRIBUTING.pt-BR.md](CONTRIBUTING.pt-BR.md).
 
 ## Onde fica cada coisa
 
