@@ -2,21 +2,23 @@
 
 [English](README.md)
 
-Um lugar só para os jogos da Steam, GOG, Epic, Amazon Games e itch.io, e para os avulsos. App para Windows feito com Tauri, Rust, React e SQLite.
+Um lugar só para os jogos que você tem em lojas como Steam, GOG e Epic, e para os avulsos. App para Windows feito com Tauri, Rust, React e SQLite, com a interface em vários idiomas.
 
 As telas estão no [site da Arcádia](https://arcadia-app.pages.dev).
 
 ## O que faz
 
-- Junta as lojas numa biblioteca só, agrupando edições do mesmo jogo, com a tela de Duplicados e o "Já tenho?".
+- Junta as lojas numa biblioteca só, agrupando edições do mesmo jogo e mostrando o que foi comprado duas vezes.
 - Abre os jogos, conta o tempo e pergunta onde você parou.
 - Instala, atualiza, verifica e desinstala, com fila de downloads e horário para baixar.
 - Guarda saves antes de desinstalar e leva um save de uma loja para outra.
-- Guarda instaladores sem DRM da GOG e chaves ainda não usadas, avisa o que saiu da biblioteca e anota gastos.
+- Guarda instaladores sem DRM e chaves ainda não usadas, avisa o que saiu da biblioteca e anota gastos.
+
+O que cada loja permite varia. As notas de cada versão dizem o que é novo, quais são os limites e o que ainda não foi testado.
 
 ## Instalar
 
-Baixe o instalador na página de releases, ou gere o seu como descrito abaixo. O Windows 10 ou 11 é necessário.
+Baixe o instalador na [página de versões](../../releases), ou gere o seu como descrito abaixo. Precisa do Windows 10 ou mais novo.
 
 ## Primeiros passos
 
@@ -24,11 +26,11 @@ Baixe o instalador na página de releases, ou gere o seu como descrito abaixo. O
 2. Gêneros, capas e duração vêm do IGDB pelo servidor da Arcádia; se preferir a sua chave, crie uma [aplicação na Twitch](https://dev.twitch.tv/console/apps).
 3. Clique num jogo para jogar, instalar, comparar as cópias ou gerenciar.
 
-Os saves são localizados com o manifesto do [Ludusavi](https://github.com/mtkennerly/ludusavi-manifest) e os dados de DRM vêm do [PCGamingWiki](https://www.pcgamingwiki.com).
+Os saves são localizados com o manifesto do [Ludusavi](https://github.com/mtkennerly/ludusavi-manifest). Os dados técnicos vêm das lojas e, quando disponível, do [PCGamingWiki](https://www.pcgamingwiki.com).
 
 ## Desenvolver no Windows
 
-Precisa de [Rust](https://rustup.rs) (toolchain MSVC), [Node.js](https://nodejs.org) (LTS atual) e das Build Tools do Visual Studio com a carga "Desenvolvimento para desktop com C++". Também precisa do WebView2, que já vem no Windows.
+Precisa de [Rust](https://rustup.rs) (toolchain MSVC), da versão LTS do [Node.js](https://nodejs.org) e das Build Tools do Visual Studio com a carga "Desenvolvimento para desktop com C++". O app usa o WebView2, que já vem no Windows.
 
 ```powershell
 npm install
@@ -37,7 +39,9 @@ npm test               # testes do backend
 npm run tauri build    # gera o instalador em src-tauri/target/release/bundle/nsis
 ```
 
-`npm run sidecars` baixa Legendary, gogdl e Nile com versão e SHA-256 fixados em `scripts/fetch-sidecars.mjs`. Os comandos acima já fazem isso.
+`npm run sidecars` baixa as ferramentas das lojas com versão e SHA-256 fixados em `scripts/fetch-sidecars.mjs`. Os comandos acima já fazem isso.
+
+Os comentários e as mensagens de erro do código são em português; as mensagens de commit, em inglês. O guia para contribuir é o [CLAUDE.md](CLAUDE.md).
 
 ## Onde fica cada coisa
 
@@ -49,7 +53,7 @@ npm run tauri build    # gera o instalador em src-tauri/target/release/bundle/ns
 | `scripts/` | Download das ferramentas das lojas |
 | `server/` | Servidor que guarda a chave do IGDB e manda os relatos de problema por e-mail ([como publicar](server/README.pt-BR.md)) |
 
-Os dados ficam em `%APPDATA%\io.github.collombaro.arcadia`. Os logins vão para o Gerenciador de Credenciais do Windows. Legendary, gogdl e Nile leem o token de um arquivo, que só existe enquanto eles rodam (`src-tauri/src/session.rs`).
+Os dados ficam em `%APPDATA%\io.github.collombaro.arcadia`. Os logins vão para o Gerenciador de Credenciais do Windows. As ferramentas das lojas leem o token de um arquivo, que só existe enquanto elas rodam (`src-tauri/src/session.rs`).
 
 ### Arcádia Dev
 
@@ -74,4 +78,4 @@ Gera a mesma versão que o usuário recebe, sem as ferramentas de desenvolviment
 
 ## Licença
 
-GPLv3 ou posterior. Veja [LICENSE](LICENSE). Legendary, gogdl e Nile são projetos separados, com as próprias licenças GPLv3.
+GPLv3 ou posterior. Veja [LICENSE](LICENSE). As ferramentas das lojas que acompanham o app, como [Legendary](https://github.com/legendary-gl/legendary), [gogdl](https://github.com/Heroic-Games-Launcher/heroic-gogdl) e [Nile](https://github.com/imLinguin/nile), são projetos separados, com as próprias licenças.

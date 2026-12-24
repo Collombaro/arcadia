@@ -2,7 +2,7 @@
 
 Guia para agentes de IA e para quem contribui com a Arcádia: um app para Windows que junta as bibliotecas da Steam, GOG, Epic, Amazon Games e outras fontes. É software livre (veja [LICENSE](LICENSE)). O [README](README.pt-BR.md) explica o que o app faz.
 
-Código, comentários, mensagens de erro e documentação são em português. Nomes de identificadores e mensagens de commit são em inglês. O que apresenta o projeto para fora (README, descrição do repositório e notas de versão) existe em inglês e português: mudou um, mude o outro.
+Código, comentários, mensagens de erro e documentação são em português. Nomes de identificadores e mensagens de commit são em inglês. O que apresenta o projeto para fora (README, descrição do repositório e notas de versão) existe em inglês e português: mudou um, mude o outro. No README não entra nada que envelheça: número de versão, contagem, limite de terceiros, "em teste" ou lista fechada de lojas e idiomas. Isso vai nas notas de cada versão.
 
 ## Começar
 

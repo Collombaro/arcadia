@@ -2,17 +2,19 @@
 
 [Português](README.pt-BR.md)
 
-Holds the IGDB key, which cannot go in the app or the repository, and answers the three questions the app asks: games by store ID, games by name, and game length. It also emails the problems reported in the app. It is a Cloudflare Worker with one Durable Object, all within the free plan.
+Holds the IGDB key, which cannot go in the app or the repository, and answers what the app asks about games. It also emails the problems reported in the app. It is a Cloudflare Worker with one Durable Object. The free plan is enough to run it.
 
-- **One key for everyone:** a single object talks to IGDB, so the limit of 4 requests per second covers all users together.
-- **Cache:** each game is kept for 30 days; what IGDB does not know, for 7.
-- **Limit per person:** 60 requests per minute. Each request takes up to 500 IDs or 10 names.
-- **Privacy:** it receives game names and IDs. It does not record who asked; the IP stays only in memory, for the minute the limit covers.
-- **Problem reports:** they go out by email, through Resend, and are not stored here. The recipient's address exists only as a Worker secret. The limit is 5 per person and 80 in total per day; to count them, each person becomes a code that changes every day and is deleted the next.
+- **One key for everyone:** a single object talks to IGDB, so its request limit covers all users together.
+- **Cache:** each game is kept for a while; what IGDB does not know, for less time.
+- **Limit per person:** there is a cap on requests per minute and on the size of each one.
+- **Privacy:** it receives game names and IDs. It does not record who asked; the IP stays only in memory, for as long as the limit needs it.
+- **Problem reports:** they go out by email, through Resend, and are not stored here. The recipient's address exists only as a Worker secret. There is a daily limit per person and in total; to count them, each person becomes a code that changes every day and is deleted the next.
+
+The values of these limits are at the top of `src/index.js`.
 
 ## Deploy
 
-You need Node.js 22.19 or newer, a free [Cloudflare](https://dash.cloudflare.com/sign-up) account, and the Client ID and Client Secret of your [Twitch app](https://dev.twitch.tv/console/apps).
+You need the LTS version of Node.js, a free [Cloudflare](https://dash.cloudflare.com/sign-up) account, and the Client ID and Client Secret of your [Twitch app](https://dev.twitch.tv/console/apps).
 
 ```powershell
 cd server
@@ -40,13 +42,13 @@ To check it:
 curl.exe -X POST https://arcadia.YOUR-NAME.workers.dev/v1/search -H "content-type: application/json" -d '{\"titles\":[\"Portal 2\"]}'
 ```
 
-`npx wrangler tail` shows errors as they happen. After deploying, you can delete the `node_modules` folder (about 300 MB).
+`npx wrangler tail` shows errors as they happen. After deploying, you can delete the `node_modules` folder.
 
 ## Free plan limits
 
-100,000 requests and 100,000 writes per day, counting everyone, and 100 emails per day on Resend. Past that, the app says so and continues the search another day, and nothing is charged. If someone abuses the address, Cloudflare's per-IP protection only exists with your own domain.
+[Cloudflare](https://developers.cloudflare.com/workers/platform/limits/) and [Resend](https://resend.com/pricing) set daily limits, counting everyone. Past them, the app says so and continues the search another day.
 
-IGDB is free for non-commercial use. If Arcádia ever charges for something, you have to [talk to them](https://api-docs.igdb.com).
+Before running your own server, read the [IGDB terms of use](https://api-docs.igdb.com), above all for commercial use.
 
 ## Test
 

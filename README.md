@@ -2,21 +2,23 @@
 
 [Português](README.pt-BR.md)
 
-One place for your games from Steam, GOG, Epic, Amazon Games and itch.io, plus any game you add yourself. A Windows app built with Tauri, Rust, React and SQLite. The interface comes in English, Portuguese and Spanish.
+One place for the games you own on stores such as Steam, GOG and Epic, plus any game you add yourself. A Windows app built with Tauri, Rust, React and SQLite, with the interface in several languages.
 
 See the screens on the [Arcádia website](https://arcadia-app.pages.dev).
 
 ## What it does
 
-- Brings your stores together in one library, grouping editions of the same game, with a Duplicates screen and a "Do I own this game?" check.
+- Brings your stores together in one library, grouping editions of the same game and showing what you bought twice.
 - Launches games, tracks playtime and asks where you left off.
 - Installs, updates, verifies and uninstalls, with a download queue and a download schedule.
 - Keeps your saves before uninstalling and moves a save from one store to another.
-- Keeps GOG's DRM-free installers and your unused keys, tells you what left your library and tracks spending.
+- Keeps DRM-free installers and your unused keys, tells you what left your library and tracks spending.
+
+What each store supports varies. The notes of each release say what is new, what the limits are and what has not been tested yet.
 
 ## Install
 
-Download the installer from the releases page, or build your own as described below. Requires Windows 10 or 11.
+Download the installer from the [releases page](../../releases), or build your own as described below. Requires Windows 10 or newer.
 
 ## First steps
 
@@ -24,11 +26,11 @@ Download the installer from the releases page, or build your own as described be
 2. Genres, covers and game length come from IGDB through the Arcádia server. If you prefer your own key, create a [Twitch application](https://dev.twitch.tv/console/apps).
 3. Click a game to play it, install it, compare its copies or manage it.
 
-Saves are located with the [Ludusavi](https://github.com/mtkennerly/ludusavi-manifest) manifest, and DRM information comes from [PCGamingWiki](https://www.pcgamingwiki.com).
+Saves are located with the [Ludusavi](https://github.com/mtkennerly/ludusavi-manifest) manifest. Technical details come from the stores and, when available, from [PCGamingWiki](https://www.pcgamingwiki.com).
 
 ## Develop on Windows
 
-You need [Rust](https://rustup.rs) (MSVC toolchain), [Node.js](https://nodejs.org) (current LTS) and the Visual Studio Build Tools with the "Desktop development with C++" workload. It also needs WebView2, which comes with Windows.
+You need [Rust](https://rustup.rs) (MSVC toolchain), the LTS version of [Node.js](https://nodejs.org) and the Visual Studio Build Tools with the "Desktop development with C++" workload. The app uses WebView2, which ships with Windows.
 
 ```powershell
 npm install
@@ -37,9 +39,9 @@ npm test               # backend tests
 npm run tauri build    # writes the installer to src-tauri/target/release/bundle/nsis
 ```
 
-`npm run sidecars` downloads Legendary, gogdl and Nile with the version and SHA-256 pinned in `scripts/fetch-sidecars.mjs`. The commands above already do it.
+`npm run sidecars` downloads the store tools with the version and SHA-256 pinned in `scripts/fetch-sidecars.mjs`. The commands above already do it.
 
-Code and comments are in Portuguese; commit messages are in English. The contributor guide is [CLAUDE.md](CLAUDE.md), also in Portuguese.
+Comments and error messages in the code are in Portuguese; commit messages are in English. The contributor guide is [CLAUDE.md](CLAUDE.md), also in Portuguese.
 
 ## Where things are
 
@@ -51,7 +53,7 @@ Code and comments are in Portuguese; commit messages are in English. The contrib
 | `scripts/` | Download of the store tools |
 | `server/` | Server that holds the IGDB key and emails problem reports ([how to deploy](server/README.md)) |
 
-Data lives in `%APPDATA%\io.github.collombaro.arcadia`. Logins go to Windows Credential Manager. Legendary, gogdl and Nile read the token from a file that only exists while they run (`src-tauri/src/session.rs`).
+Data lives in `%APPDATA%\io.github.collombaro.arcadia`. Logins go to Windows Credential Manager. The store tools read the token from a file that only exists while they run (`src-tauri/src/session.rs`).
 
 ### Arcádia Dev
 
@@ -76,4 +78,4 @@ Builds the same version users get, without the development tools but with its ow
 
 ## License
 
-GPLv3 or later. See [LICENSE](LICENSE). Legendary, gogdl and Nile are separate projects with their own GPLv3 licenses.
+GPLv3 or later. See [LICENSE](LICENSE). The store tools that ship with the app, such as [Legendary](https://github.com/legendary-gl/legendary), [gogdl](https://github.com/Heroic-Games-Launcher/heroic-gogdl) and [Nile](https://github.com/imLinguin/nile), are separate projects with their own licenses.
