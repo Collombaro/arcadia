@@ -35,6 +35,7 @@ mod stores;
 mod sync;
 mod tools;
 mod transfer;
+mod update;
 mod window;
 
 use tauri::{Manager, WebviewWindowBuilder};
@@ -62,6 +63,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(move |app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
@@ -117,6 +119,9 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
+            commands::check_update,
+            commands::install_update,
+            commands::open_release_notes,
             commands::library_summary,
             commands::list_games,
             commands::get_game,

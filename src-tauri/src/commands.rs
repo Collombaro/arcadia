@@ -35,6 +35,7 @@ use crate::stats;
 use crate::stores::{self, epic, steam};
 use crate::sync::{self, SyncState, SyncStatus};
 use crate::tools::{Tool, ToolStatus};
+use crate::update;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -51,6 +52,26 @@ pub fn app_info(app: AppHandle, db: State<'_, Database>) -> Result<AppInfo> {
         database_path: db.path.display().to_string(),
         schema_version: db::schema_version(&db.lock())?,
     })
+}
+
+#[tauri::command]
+pub async fn check_update(app: AppHandle) -> Result<Option<update::Available>> {
+    update::check(&app).await
+}
+
+#[tauri::command]
+pub async fn install_update(app: AppHandle) -> Result<()> {
+    update::install(&app).await
+}
+
+/// O endereço é fixo: a interface não escolhe o que abrir.
+#[tauri::command]
+pub fn open_release_notes(app: AppHandle) -> Result<()> {
+    app.opener().open_url(
+        "https://github.com/Collombaro/arcadia/releases/latest",
+        None::<&str>,
+    )?;
+    Ok(())
 }
 
 #[derive(Serialize)]

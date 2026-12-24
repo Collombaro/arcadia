@@ -23,6 +23,8 @@ jobs:
     timeout-minutes: 180
     env:
       SIGN: ${{ github.event_name != 'pull_request' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+      # A assinatura das atualizações é outra, com a chave do mantenedor, e também não roda em pull request.
+      SIGN_UPDATE: ${{ github.event_name != 'pull_request' }}
     steps:
       # Sem cache: nada de uma execução anterior entra num arquivo que vai ser assinado.
       - uses: actions/checkout@v6
@@ -71,8 +73,8 @@ jobs:
           wait-for-completion-timeout-in-seconds: 3600
           output-artifact-directory: src-tauri/target/release
 
-      # Sem --no-binary-patching o Tauri alteraria o executável já assinado. A marca que
-      # ele gravaria só serve ao atualizador, que a Arcádia não usa.
+      # Sem --no-binary-patching o Tauri alteraria o executável já assinado. Sem a marca que
+      # ele gravaria, o atualizador usa a entrada `windows-x86_64` do latest.json.
       - name: Montar o instalador
         shell: pwsh
         run: |
@@ -105,6 +107,21 @@ jobs:
           wait-for-completion-timeout-in-seconds: 3600
           output-artifact-directory: out
 
+      # Depois da SignPath, que muda o arquivo. Sem esta assinatura a Arcádia instalada
+      # recusa a versão, então a falta da chave reprova a execução.
+      - name: Assinar a atualização
+        if: env.SIGN_UPDATE == 'true'
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if (-not $env:TAURI_SIGNING_PRIVATE_KEY) { throw "Falta o segredo TAURI_SIGNING_PRIVATE_KEY." }
+          npm run tauri -- signer sign --app-version "${{ steps.version.outputs.version }}" out/Arcadia-setup.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/latest-json.mjs out
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: SHA-256
         shell: pwsh
         run: |
@@ -114,5 +131,5 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: Arcadia-setup
-          path: out/Arcadia-setup.exe
+          path: out/
           if-no-files-found: error

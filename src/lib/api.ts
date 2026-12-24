@@ -392,6 +392,8 @@ export interface Settings {
   layout: Layout;
   noScreenshots: boolean;
   noBackups: boolean;
+  /** Não procura versão nova ao abrir. */
+  noUpdateCheck: boolean;
   /** Moeda dos gastos, como "BRL". Vazio: a do idioma. */
   currency: string;
 }
@@ -540,6 +542,9 @@ export const api = {
     invoke<void>("rename_manual_game", { copy, title }),
   removeManualGame: (copy: number) => invoke<void>("remove_manual_game", { copy }),
   appInfo: () => invoke<AppInfo>("app_info"),
+  checkUpdate: () => invoke<{ version: string } | null>("check_update"),
+  installUpdate: () => invoke<void>("install_update"),
+  openReleaseNotes: () => invoke<void>("open_release_notes"),
   librarySummary: () => invoke<LibrarySummary>("library_summary"),
   listGames: (filter: GameFilter, offset: number, limit: number) =>
     invoke<GamePage>("list_games", { filter, offset, limit }),

@@ -122,6 +122,13 @@ pub struct Job {
     error: Option<String>,
 }
 
+impl Job {
+    /// Há um download ou uma conferência em andamento.
+    pub fn running(&self) -> bool {
+        self.title.is_some()
+    }
+}
+
 #[derive(Default)]
 pub struct OfflineState(Mutex<Job>);
 

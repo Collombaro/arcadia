@@ -1,6 +1,13 @@
 // Cada linha: português (a chave), inglês e espanhol.
 export const TEXTS: [string, string, string][] = [
   // Interface
+  ["Baixando a versão {version}. A Arcádia fecha e abre de novo sozinha.", "Downloading version {version}. Arcádia will close and reopen by itself.", "Descargando la versión {version}. Arcádia se cerrará y se abrirá sola."],
+  ["A versão {version} da Arcádia saiu.", "Arcádia {version} is out.", "Ya salió Arcádia {version}."],
+  ["Atualizar agora", "Update now", "Actualizar ahora"],
+  ["O que mudou", "What changed", "Qué cambió"],
+  ["Depois", "Later", "Más tarde"],
+  ["Atualização", "Updates", "Actualizaciones"],
+  ["Procurar uma versão nova ao abrir a Arcádia", "Look for a new version when Arcádia opens", "Buscar una versión nueva al abrir Arcádia"],
   ["Conquistas", "Achievements", "Logros"],
   ["Atualizando", "Updating", "Actualizando"],
   ["Atualizar", "Update", "Actualizar"],
@@ -693,6 +700,11 @@ export const TEXTS: [string, string, string][] = [
 
 // Frases que o motor do app manda prontas (src-tauri/src).
 export const ENGINE: [string, string, string][] = [
+  ["Espere a Arcádia terminar de sincronizar ou de copiar saves antes de atualizar.", "Wait for Arcádia to finish syncing or backing up saves before updating.", "Espera a que Arcádia termine de sincronizar o de copiar partidas antes de actualizar."],
+  ["A Arcádia está sendo atualizada.", "Arcádia is being updated.", "Arcádia se está actualizando."],
+  ["Não foi possível atualizar a Arcádia. Confira a internet e tente de novo.", "Couldn't update Arcádia. Check your connection and try again.", "No se pudo actualizar Arcádia. Comprueba la conexión e inténtalo de nuevo."],
+  ["Feche o jogo e espere a cópia dos saves antes de atualizar a Arcádia.", "Close the game and wait for the saves to be backed up before updating Arcádia.", "Cierra el juego y espera a que se copien las partidas antes de actualizar Arcádia."],
+  ["Espere o download terminar, ou pause, antes de atualizar a Arcádia.", "Wait for the download to finish, or pause it, before updating Arcádia.", "Espera a que termine la descarga, o ponla en pausa, antes de actualizar Arcádia."],
   ["não achei saves deste jogo neste PC", "couldn't find saves for this game on this PC", "no encontré partidas de este juego en este PC"],
   ["os saves ocupam {mb} MB, demais para a cópia automática", "the saves take {mb} MB, too large for automatic backup", "las partidas ocupan {mb} MB, demasiado para la copia automática"],
   ["Saves guardados.", "Saves backed up.", "Partidas guardadas."],

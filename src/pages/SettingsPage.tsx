@@ -206,6 +206,17 @@ export function SettingsPage({ settings, onChange, error, onReport }: Props) {
         </p>
       </Section>
 
+      <Section title={t("Atualização")}>
+        <label className="flex items-center gap-3 pb-2">
+          <input
+            type="checkbox"
+            checked={!settings.noUpdateCheck}
+            onChange={(e) => onChange({ ...settings, noUpdateCheck: !e.target.checked })}
+          />
+          {t("Procurar uma versão nova ao abrir a Arcádia")}
+        </label>
+      </Section>
+
       <Section title={t("Ajuda")}>
         <TextButton onClick={onReport}>{t("Relatar um problema")}</TextButton>
         {info.data && (

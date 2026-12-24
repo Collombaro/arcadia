@@ -11,6 +11,7 @@ const THEME: &str = "appearance.theme";
 const LAYOUT: &str = "appearance.layout";
 const NO_SHOTS: &str = "play.no_screenshots";
 const NO_BACKUPS: &str = "saves.no_backups";
+const NO_UPDATE_CHECK: &str = "update.no_check";
 const CURRENCY: &str = "spending.currency";
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -58,6 +59,9 @@ pub struct Settings {
     /// Desliga a cópia automática dos saves ao fechar um jogo.
     #[serde(default)]
     pub no_backups: bool,
+    /// Não procura versão nova ao abrir.
+    #[serde(default)]
+    pub no_update_check: bool,
     /// Moeda dos gastos, como `BRL`. Vazio: a do idioma do app.
     #[serde(default)]
     pub currency: String,
@@ -147,6 +151,7 @@ pub fn load(conn: &Connection) -> Result<Settings> {
         layout: read(conn, LAYOUT)?,
         no_screenshots: read(conn, NO_SHOTS)?,
         no_backups: read(conn, NO_BACKUPS)?,
+        no_update_check: read(conn, NO_UPDATE_CHECK)?,
         currency: read(conn, CURRENCY)?,
     })
 }
@@ -157,6 +162,7 @@ pub fn save(conn: &Connection, settings: &Settings) -> Result<()> {
     write(conn, LAYOUT, settings.layout)?;
     write(conn, NO_SHOTS, settings.no_screenshots)?;
     write(conn, NO_BACKUPS, settings.no_backups)?;
+    write(conn, NO_UPDATE_CHECK, settings.no_update_check)?;
     write(conn, CURRENCY, &settings.currency)
 }
 
@@ -177,6 +183,7 @@ mod tests {
             layout: Layout::Mesa,
             no_screenshots: true,
             no_backups: true,
+            no_update_check: true,
             currency: "USD".into(),
         };
         save(&conn, &large).unwrap();
