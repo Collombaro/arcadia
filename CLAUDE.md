@@ -76,7 +76,8 @@ O passo a passo está em [CONTRIBUTING.pt-BR.md](CONTRIBUTING.pt-BR.md). O que n
 - Os outros só entram com a aprovação do mantenedor: os de outras pessoas ou agentes, e todos os que vão para a `main` (lançamento e `hotfix`), seja quem for que abriu.
 - `.github/workflows/checks.yml` roda `npm run verificar` em todo pull request (se só mudou documentação, só as regras rápidas). Com ele falhando, nada é juntado.
 - O Codex revisa cada pull request pelas regras do [AGENTS.md](AGENTS.md). A revisão dele é uma opinião: confirme no código antes de mudar algo, e responda a cada ponto. Regra nova de revisão entra lá.
-- Para a `develop`, squash. Da `develop` para a `main`, merge commit.
+- Para a `develop`, squash. Para a `main`, merge commit, a partir de uma branch `release/X.Y.Z` ou `hotfix/`, nunca da própria `develop`, que o GitHub poderia apagar.
+- Branch juntada é apagada e não é reaproveitada.
 - Não reescreva o histórico da `main` nem da `develop`.
 
 ## Antes do commit
@@ -105,5 +106,6 @@ Vulnerabilidade encontrada por alguém de fora não deve ser descrita em issue p
 1. Auditoria acima e `npm run verificar`.
 2. Mesma versão em `package.json`, `src-tauri/Cargo.toml` e `src-tauri/tauri.conf.json`.
 3. Gere o instalador no Windows e teste a instalação por cima da versão anterior, para conferir a migração do banco.
-4. Abra o pull request da `develop` para a `main`, com as notas da versão em inglês e português.
+4. Crie `release/X.Y.Z` a partir da `develop` e abra o pull request dela para a `main`, com as notas da versão em inglês e português.
 5. Depois de juntado, crie a tag `vX.Y.Z` na `main` e a release a partir dela, com o instalador gerado desse commit.
+6. Leve a `main` de volta para a `develop` por pull request, com merge commit.
