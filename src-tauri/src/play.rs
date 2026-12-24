@@ -411,6 +411,8 @@ fn manual_program(conn: &Connection, copy: i64) -> Result<Option<PathBuf>> {
 }
 
 pub async fn launch(app: &AppHandle, copy: i64) -> Result<()> {
+    // Até o pedido entrar em `Playing`, é isto que segura a atualização do app.
+    let _work = crate::update::work()?;
     let target = target(&app.state::<Database>().lock(), copy)?;
     let folder = target.path.as_deref().map(PathBuf::from);
     // Já aberto, pela Arcádia ou por fora: duas cópias disputariam o mesmo save.
