@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -54,9 +55,9 @@ struct Play {
     again: Option<Instant>,
 }
 
-/// Cópias abrindo ou abertas.
+/// Cópias abrindo ou abertas, e quantas sessões fechadas ainda têm o que fazer.
 #[derive(Default)]
-pub struct Playing(Mutex<HashMap<i64, Play>>);
+pub struct Playing(Mutex<HashMap<i64, Play>>, AtomicUsize);
 
 fn now() -> i64 {
     std::time::SystemTime::now()
@@ -74,6 +75,12 @@ impl Playing {
         let list = self.lock();
         let open = list.iter().filter(|(_, play)| play.phase == Phase::Running);
         open.map(|(copy, _)| *copy).collect()
+    }
+
+    /// Há um jogo abrindo, aberto, ou fechado com o comando de depois ou a cópia
+    /// dos saves por terminar.
+    pub fn busy(&self) -> bool {
+        !self.lock().is_empty() || self.1.load(Ordering::SeqCst) > 0
     }
 
     /// Anota um pedido novo. `None` se já há um em andamento; senão, diz se é o
@@ -404,6 +411,8 @@ fn manual_program(conn: &Connection, copy: i64) -> Result<Option<PathBuf>> {
 }
 
 pub async fn launch(app: &AppHandle, copy: i64) -> Result<()> {
+    // Até o pedido entrar em `Playing`, é isto que segura a atualização do app.
+    let _work = crate::update::work()?;
     let target = target(&app.state::<Database>().lock(), copy)?;
     let folder = target.path.as_deref().map(PathBuf::from);
     // Já aberto, pela Arcádia ou por fora: duas cópias disputariam o mesmo save.
@@ -589,6 +598,8 @@ fn track(app: &AppHandle, copy: i64, dir: PathBuf) {
             logs::game_error(&app, "sessão de jogo", copy, &e.to_string());
             false
         });
+        // Conta antes de tirar o jogo da lista: não pode haver um instante livre no meio.
+        app.state::<Playing>().1.fetch_add(1, Ordering::SeqCst);
         app.state::<Playing>().end(copy);
         announce(&app);
         sync::announce(&app);
@@ -600,6 +611,7 @@ fn track(app: &AppHandle, copy: i64, dir: PathBuf) {
         if played && let Err(e) = backup::after_session(&app, copy).await {
             logs::game_error(&app, "cópia dos saves", copy, &e.to_string());
         }
+        app.state::<Playing>().1.fetch_sub(1, Ordering::SeqCst);
         if played {
             match achievements::after_session(&app, copy).await {
                 Ok(()) => sync::announce(&app),
@@ -812,6 +824,19 @@ pub fn memory(conn: &Connection, group: i64) -> Result<Memory> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_game_still_opening_counts_as_busy() {
+        let playing = Playing::default();
+        assert!(!playing.busy());
+        playing.call(1);
+        assert!(playing.busy() && playing.open().is_empty());
+        playing.end(1);
+        assert!(!playing.busy());
+        // Jogo fechado com os saves ainda sendo copiados.
+        playing.1.fetch_add(1, Ordering::SeqCst);
+        assert!(playing.busy());
+    }
 
     #[test]
     fn reads_the_gog_play_task() {

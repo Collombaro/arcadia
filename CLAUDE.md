@@ -64,6 +64,7 @@ Dados do usuário ficam na pasta de dados do app (`%APPDATA%`), e logins no Gere
 - Nomes e caminhos vindos das lojas ou de manifestos não são confiáveis: valide antes de usar em disco, e nunca apague fora da pasta esperada.
 - Não afrouxe a CSP (`tauri.conf.json`) nem as permissões (`capabilities/`) sem explicar o motivo no commit.
 - Nada de telemetria.
+- Mudou o que o app manda pela rede: atualize `PRIVACY.md` e `PRIVACY.pt-BR.md`.
 - Bancos, logs, prints e exemplos de resposta com dados reais de alguém não entram no repositório.
 
 ## Branches e pull requests
@@ -105,7 +106,16 @@ Vulnerabilidade encontrada por alguém de fora não deve ser descrita em issue p
 
 1. Auditoria acima e `npm run verificar`.
 2. Mesma versão em `package.json`, `src-tauri/Cargo.toml` e `src-tauri/tauri.conf.json`.
-3. Gere o instalador no Windows e teste a instalação por cima da versão anterior, para conferir a migração do banco.
+3. O instalador sai do workflow `Installer` (`.github/workflows/installer.yml`), que roda a cada mudança na `main` ou numa branch `release/`, e também à mão. Ele deixa o `Arcadia-setup.exe` como artefato da execução, com o SHA-256 no resumo. Junto saem a assinatura da atualização e o `latest.json`, que a Arcádia instalada lê; a assinatura usa a chave do mantenedor, nos segredos `TAURI_SIGNING_PRIVATE_KEY` e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` do ambiente `release-signing`. O job que assina para até o mantenedor aprovar a execução; antes de aprovar, confira de qual branch e commit ela veio. Só esse job usa o ambiente, e nenhum outro workflow deve usar. Essa chave não vai para o repositório, e sem ela quem já instalou não recebe mais atualização. Antes de publicar, instale por cima da versão anterior, para conferir a migração do banco. Com a assinatura da SignPath ligada, a execução para duas vezes (app e instalador) à espera da aprovação do mantenedor.
+
+   Se for preciso compilar no PC, use um clone limpo do commit. O Rust grava no executável o caminho das dependências, que inclui o nome da pasta de usuário. No PowerShell, troque esse caminho antes de compilar:
+
+   ```powershell
+   $env:CARGO_ENCODED_RUSTFLAGS = "--remap-path-prefix=$env:USERPROFILE\.cargo=cargo"
+   npm run tauri build
+   ```
+
+   Confirme que `C:\Users\` não aparece em `src-tauri/target/release/arcadia.exe`.
 4. Crie `release/X.Y.Z` a partir da `develop` e abra o pull request dela para a `main`, com as notas da versão em inglês e português.
-5. Depois de juntado, crie a tag `vX.Y.Z` na `main` e a release a partir dela, com o instalador gerado desse commit.
+5. Depois de juntado e com o instalador do workflow testado, crie a tag `vX.Y.Z` na `main` e a release a partir dela, com o instalador `Arcadia-setup.exe` (o link do site depende desse nome), o `latest.json` da mesma execução (sem ele ninguém é avisado da versão) e o SHA-256 do instalador nas notas.
 6. Leve a `main` de volta para a `develop` por pull request, com merge commit.

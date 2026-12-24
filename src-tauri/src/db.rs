@@ -44,6 +44,11 @@ impl Database {
         // Desligadas durante a migração: refazer uma tabela apagaria em cascata
         // as linhas que apontam para ela.
         conn.pragma_update(None, "foreign_keys", false)?;
+        // Uma versão nova pode mudar o banco, e as antigas não abrem o que ela gravou.
+        // Sem a cópia a Arcádia abre assim mesmo: cada migração é uma transação.
+        if let Err(e) = keep_before_migrating(&conn, path) {
+            crate::logs::error("cópia do banco antes de atualizar", &e.to_string());
+        }
         migrate(&mut conn)?;
         conn.pragma_update(None, "foreign_keys", true)?;
         Ok(Self {
@@ -76,6 +81,44 @@ pub fn schema_version(conn: &Connection) -> Result<u32> {
     Ok(conn.pragma_query_value(None, "user_version", |row| row.get(0))?)
 }
 
+/// Pasta, ao lado do banco, com as cópias de antes de cada atualização.
+const COPIES: &str = "copias";
+/// Quantas cópias ficam.
+const KEEP_COPIES: usize = 3;
+
+/// Se o banco é de uma versão anterior, guarda como ele está em
+/// `copias/arcadia-v<versão do banco>.db`. Banco novo ou já atualizado não gera cópia.
+fn keep_before_migrating(conn: &Connection, path: &Path) -> Result<()> {
+    let current = schema_version(conn)?;
+    if current == 0 || current >= SUPPORTED {
+        return Ok(());
+    }
+    let dir = path.with_file_name(COPIES);
+    std::fs::create_dir_all(&dir)?;
+    let copy = dir.join(format!("arcadia-v{current}.db"));
+    // Grava ao lado e só então troca: uma cópia pela metade não apaga a anterior.
+    let partial = copy.with_extension("parcial");
+    let _ = std::fs::remove_file(&partial);
+    // Diferente de copiar o arquivo, `VACUUM INTO` inclui o que ainda está no WAL.
+    conn.execute("VACUUM INTO ?1", [partial.to_string_lossy()])?;
+    std::fs::rename(&partial, &copy)?;
+
+    let mut copies: Vec<(u32, PathBuf)> = std::fs::read_dir(&dir)?
+        .filter_map(|entry| {
+            let file = entry.ok()?.path();
+            let name = file.file_name()?.to_str()?;
+            let version = name.strip_prefix("arcadia-v")?.strip_suffix(".db")?;
+            Some((version.parse().ok()?, file))
+        })
+        .collect();
+    copies.sort();
+    let old = copies.len().saturating_sub(KEEP_COPIES);
+    for (_, file) in copies.into_iter().take(old) {
+        std::fs::remove_file(file)?;
+    }
+    Ok(())
+}
+
 fn migrate(conn: &mut Connection) -> Result<()> {
     let current = schema_version(conn)?;
     if current > SUPPORTED {
@@ -96,6 +139,70 @@ fn migrate(conn: &mut Connection) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Um banco parado numa versão anterior do esquema, com um dado dentro.
+    fn old_database(path: &Path, version: u32) {
+        let mut conn = Connection::open(path).unwrap();
+        conn.pragma_update(None, "journal_mode", "WAL").unwrap();
+        for (number, sql) in (1..=version).zip(MIGRATIONS) {
+            let tx = conn.transaction().unwrap();
+            tx.execute_batch(sql).unwrap();
+            tx.pragma_update(None, "user_version", number).unwrap();
+            tx.commit().unwrap();
+        }
+        conn.execute_batch("CREATE TABLE marca (texto TEXT); INSERT INTO marca VALUES ('antes')")
+            .unwrap();
+    }
+
+    #[test]
+    fn keeps_the_old_database_before_migrating() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("arcadia.db");
+        old_database(&path, SUPPORTED - 1);
+
+        drop(Database::open(&path).unwrap());
+
+        let copy = dir
+            .path()
+            .join(format!("copias/arcadia-v{}.db", SUPPORTED - 1));
+        let conn = Connection::open(copy).unwrap();
+        assert_eq!(schema_version(&conn).unwrap(), SUPPORTED - 1);
+        let text: String = conn
+            .query_row("SELECT texto FROM marca", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(text, "antes");
+    }
+
+    #[test]
+    fn new_or_current_database_needs_no_copy() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("arcadia.db");
+        drop(Database::open(&path).unwrap());
+        drop(Database::open(&path).unwrap());
+        assert!(!dir.path().join(COPIES).exists());
+    }
+
+    #[test]
+    fn only_the_last_copies_stay() {
+        let dir = tempfile::tempdir().unwrap();
+        let copies = dir.path().join(COPIES);
+        std::fs::create_dir_all(&copies).unwrap();
+        for version in [2, 3, 4] {
+            std::fs::write(copies.join(format!("arcadia-v{version}.db")), "").unwrap();
+        }
+        let path = dir.path().join("arcadia.db");
+        old_database(&path, SUPPORTED - 1);
+
+        drop(Database::open(&path).unwrap());
+
+        assert!(!copies.join("arcadia-v2.db").exists());
+        assert!(copies.join("arcadia-v3.db").exists());
+        assert!(
+            copies
+                .join(format!("arcadia-v{}.db", SUPPORTED - 1))
+                .exists()
+        );
+    }
 
     #[test]
     fn migrates_once_and_reopens() {

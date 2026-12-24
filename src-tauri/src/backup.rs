@@ -10,7 +10,7 @@ use tauri::{AppHandle, Manager};
 use crate::db::Database;
 use crate::error::{Error, Result};
 use crate::saves::{self, expand, file_name, keep, put_back, size_of, stamp};
-use crate::settings;
+use crate::{settings, update};
 
 /// Quantas cópias ficam de cada jogo.
 const KEEP: usize = 5;
@@ -129,6 +129,7 @@ fn store(paths: &[PathBuf], dir: &Path, now: u64) -> Result<bool> {
 
 /// `false` quando nada mudou desde a última cópia.
 async fn make(app: &AppHandle, copy_id: i64, automatic: bool) -> Result<bool> {
+    let _work = update::work()?;
     let copy = saves::copy(&app.state::<Database>().lock(), copy_id)?;
     let patterns = saves::locations(app, &copy, true).await?;
     let dir = folder(&root(app)?, &copy);
@@ -187,6 +188,7 @@ pub fn list(app: &AppHandle, copy_id: i64) -> Result<Vec<Backup>> {
 
 /// Volta os saves a uma das cópias. Os atuais são guardados antes, em `backups`.
 pub async fn restore(app: &AppHandle, copy_id: i64, id: u64) -> Result<String> {
+    let _work = update::work()?;
     let copy = saves::copy(&app.state::<Database>().lock(), copy_id)?;
     let from = folder(&root(app)?, &copy).join(id.to_string());
     let current = app

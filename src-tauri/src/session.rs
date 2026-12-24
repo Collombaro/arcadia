@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use base64::prelude::{BASE64_STANDARD, Engine};
 use tauri::AppHandle;
-use tokio::sync::{Mutex, MutexGuard};
+use tokio::sync::{Mutex, MutexGuard, RwLockReadGuard};
 
 use crate::credentials::{self, SystemVault, Vault};
 use crate::error::{Error, Result};
@@ -101,6 +101,8 @@ pub struct Session {
     dir: PathBuf,
     open: bool,
     _lock: MutexGuard<'static, ()>,
+    /// Só solta depois que o login saiu do disco.
+    _work: RwLockReadGuard<'static, ()>,
 }
 
 impl Session {
@@ -123,6 +125,7 @@ impl Session {
             dir,
             open: true,
             _lock: lock,
+            _work: crate::update::work()?,
         };
         unpack(&SystemVault, tool, &session.dir)?;
         Ok(session)

@@ -1,0 +1,29 @@
+# Privacy policy
+
+[Português](PRIVACY.pt-BR.md)
+
+Arcádia has no accounts of its own, no ads and no telemetry. Your library, playtime, notes and settings stay on your computer. This page lists everything the app sends over the network.
+
+## What leaves your computer
+
+| To | What | When |
+| --- | --- | --- |
+| The stores you connect (such as Steam, GOG, Epic, Amazon Games, itch.io) | Your sign-in and the requests for your library, achievements and downloads | After you connect the store |
+| The Arcádia server, which asks [IGDB](https://www.igdb.com) | Game titles and store IDs, to get genres, covers and game length | When the library is updated. With your own Twitch key, the app asks IGDB directly |
+| Store image servers and IGDB | The address of each cover or picture | When the app shows it for the first time |
+| [GitHub](https://github.com/Collombaro/arcadia/releases) | A request for the latest Arcádia version and, if you choose to update, the installer download | When the app opens. You can turn it off in **Settings** |
+| [GitHub](https://github.com/mtkennerly/ludusavi-manifest) | A download of the public list of save locations | When you use the save features |
+| [PCGamingWiki](https://www.pcgamingwiki.com) | The game you are comparing | When you compare copies of a game |
+| The Arcádia server, which emails the maintainer | What you write in **Report a problem**, the contact if you fill it in, the app and Windows versions and the latest errors, with your user folder hidden | Only when you send a report. The screen shows everything before |
+
+Every connection also shows your IP address to the other side, as with any internet access. The Arcádia server does not record who asked for game data; the address stays only in memory, for as long as the request limit needs it. Reports are not stored on the server: see [the server guide](server/README.md).
+
+Passwords are typed on the store's own page and never reach Arcádia. Sign-in tokens are kept in Windows Credential Manager.
+
+## Removing your data
+
+Disconnect a store in **Integrations** to remove its sign-in. Uninstall Arcádia in the Windows settings. The library stays in `%APPDATA%\io.github.collombaro.arcadia`; delete that folder to remove it.
+
+## Contact
+
+Open an [issue](../../issues), or use **Report a problem** in the app.

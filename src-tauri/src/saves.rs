@@ -426,6 +426,7 @@ fn mods(base: &Path) -> Vec<String> {
 /// Guarda saves, configurações e a lista de mods, e só então desinstala. Devolve
 /// quanto o disco ganhou.
 pub async fn archive(app: &AppHandle, copy_id: i64) -> Result<Option<i64>> {
+    let _work = crate::update::work()?;
     let db = app.state::<Database>();
     let copy = copy(&db.lock(), copy_id)?;
     let found: Vec<PathBuf> = locations(app, &copy, false)
@@ -450,6 +451,7 @@ pub async fn archive(app: &AppHandle, copy_id: i64) -> Result<Option<i64>> {
 }
 
 pub fn restore(app: &AppHandle, copy_id: i64) -> Result<String> {
+    let _work = crate::update::work()?;
     let copy = copy(&app.state::<Database>().lock(), copy_id)?;
     let dir = archive_dir(app, &copy)?;
     let backup = app
@@ -495,6 +497,7 @@ fn single(patterns: &[String], existing: bool) -> Result<PathBuf> {
 
 /// Leva o save de uma cópia para outra, guardando antes o que havia no destino.
 pub async fn bridge(app: &AppHandle, from: i64, to: i64) -> Result<String> {
+    let _work = crate::update::work()?;
     let db = app.state::<Database>();
     let (from, to) = {
         let conn = db.lock();

@@ -3,6 +3,7 @@ import { LoginNotice } from "./components/LoginNotice";
 import { NoticeBar } from "./components/NoticeBar";
 import { NotePrompt } from "./components/NotePrompt";
 import { TopBar, type View } from "./components/TopBar";
+import { UpdateNotice } from "./components/UpdateNotice";
 import { api, onLibraryChanged, type Filters, type Settings } from "./lib/api";
 import { useQuery } from "./lib/useQuery";
 import { DownloadsPage } from "./pages/DownloadsPage";
@@ -43,7 +44,7 @@ export default function App() {
   const summary = useQuery(api.librarySummary);
   const [revision, setRevision] = useState(0);
   const [attention, setAttention] = useState({ removed: 0, keys: 0 });
-  const [settings, setSettings] = useState<Settings>({ cardSize: "medium", theme: "grafite", layout: "palco", noScreenshots: false, noBackups: false, currency: "" });
+  const [settings, setSettings] = useState<Settings>({ cardSize: "medium", theme: "grafite", layout: "palco", noScreenshots: false, noBackups: false, noUpdateCheck: false, currency: "" });
   const [settingsError, setSettingsError] = useState<string>();
   /** O jogo que outra tela pediu para abrir. */
   const [opened, setOpened] = useState<{ id: number }>();
@@ -152,6 +153,7 @@ export default function App() {
         attention={attention}
       />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      {!welcome && <UpdateNotice />}
       {!welcome && <LoginNotice stores={summary.data?.stores ?? []} />}
       <main key={view.page} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         {view.page === "library" && vitrine && !welcome && !search && !opened && !controller && (
