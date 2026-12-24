@@ -55,7 +55,7 @@ pub async fn check(app: &AppHandle) -> Result<Option<Available>> {
 /// seria cortado no meio.
 fn refuse(playing: bool, downloading: bool) -> Result<()> {
     let message = if playing {
-        "Feche o jogo antes de atualizar a Arcádia."
+        "Feche o jogo e espere a cópia dos saves antes de atualizar a Arcádia."
     } else if downloading {
         "Espere o download terminar, ou pause, antes de atualizar a Arcádia."
     } else {

@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -54,9 +55,9 @@ struct Play {
     again: Option<Instant>,
 }
 
-/// Cópias abrindo ou abertas.
+/// Cópias abrindo ou abertas, e quantas sessões fechadas ainda têm o que fazer.
 #[derive(Default)]
-pub struct Playing(Mutex<HashMap<i64, Play>>);
+pub struct Playing(Mutex<HashMap<i64, Play>>, AtomicUsize);
 
 fn now() -> i64 {
     std::time::SystemTime::now()
@@ -76,9 +77,10 @@ impl Playing {
         open.map(|(copy, _)| *copy).collect()
     }
 
-    /// Há um jogo aberto ou abrindo.
+    /// Há um jogo abrindo, aberto, ou fechado com o comando de depois ou a cópia
+    /// dos saves por terminar.
     pub fn busy(&self) -> bool {
-        !self.lock().is_empty()
+        !self.lock().is_empty() || self.1.load(Ordering::SeqCst) > 0
     }
 
     /// Anota um pedido novo. `None` se já há um em andamento; senão, diz se é o
@@ -594,6 +596,8 @@ fn track(app: &AppHandle, copy: i64, dir: PathBuf) {
             logs::game_error(&app, "sessão de jogo", copy, &e.to_string());
             false
         });
+        // Conta antes de tirar o jogo da lista: não pode haver um instante livre no meio.
+        app.state::<Playing>().1.fetch_add(1, Ordering::SeqCst);
         app.state::<Playing>().end(copy);
         announce(&app);
         sync::announce(&app);
@@ -605,6 +609,7 @@ fn track(app: &AppHandle, copy: i64, dir: PathBuf) {
         if played && let Err(e) = backup::after_session(&app, copy).await {
             logs::game_error(&app, "cópia dos saves", copy, &e.to_string());
         }
+        app.state::<Playing>().1.fetch_sub(1, Ordering::SeqCst);
         if played {
             match achievements::after_session(&app, copy).await {
                 Ok(()) => sync::announce(&app),
@@ -826,6 +831,9 @@ mod tests {
         assert!(playing.busy() && playing.open().is_empty());
         playing.end(1);
         assert!(!playing.busy());
+        // Jogo fechado com os saves ainda sendo copiados.
+        playing.1.fetch_add(1, Ordering::SeqCst);
+        assert!(playing.busy());
     }
 
     #[test]
