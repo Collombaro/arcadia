@@ -1,6 +1,6 @@
 [package]
 name = "arcadia"
-version = "1.0.0"
+version = "1.0.1"
 description = "Hub de bibliotecas de jogos: Steam, GOG, Epic e Amazon"
 authors = ["Collombaro"]
 license = "GPL-3.0-or-later"
