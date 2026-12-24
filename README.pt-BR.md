@@ -80,6 +80,17 @@ npm run build:clean-app
 
 Gera a mesma versão que o usuário recebe, sem as ferramentas de desenvolvimento, mas com banco e logins próprios. Serve para testar a primeira abertura sem mexer nos dados da versão normal.
 
+## Assinatura de código
+
+As versões assinadas usam assinatura de código gratuita fornecida pela [SignPath.io](https://about.signpath.io), com certificado da [SignPath Foundation](https://signpath.org). Uma versão sem assinatura diz isso nas notas dela. Os instaladores assinados são gerados pelo GitHub Actions a partir deste repositório ([workflow](.github/workflows/installer.yml)), e cada assinatura é aprovada à mão.
+
+- Autores e revisores: [Collombaro](https://github.com/Collombaro)
+- Aprovadores: [Collombaro](https://github.com/Collombaro)
+
+## Privacidade
+
+A Arcádia não tem telemetria. Veja na [política de privacidade](PRIVACY.pt-BR.md) tudo o que ela manda pela rede.
+
 ## Licença
 
 GPLv3 ou posterior. Veja [LICENSE](LICENSE). As ferramentas das lojas que acompanham o app, como [Legendary](https://github.com/legendary-gl/legendary), [gogdl](https://github.com/Heroic-Games-Launcher/heroic-gogdl) e [Nile](https://github.com/imLinguin/nile), são projetos separados, com as próprias licenças.
