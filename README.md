@@ -2,7 +2,7 @@
 
 [Português](README.pt-BR.md)
 
-One place for your games from Steam, GOG, Epic, Amazon Games and itch.io, plus any game you add yourself. A Windows app built with Tauri 2, Rust, React and SQLite. The interface comes in English, Portuguese and Spanish.
+One place for your games from Steam, GOG, Epic, Amazon Games and itch.io, plus any game you add yourself. A Windows app built with Tauri, Rust, React and SQLite. The interface comes in English, Portuguese and Spanish.
 
 See the screens on the [Arcádia website](https://arcadia-app.pages.dev).
 
@@ -14,8 +14,6 @@ See the screens on the [Arcádia website](https://arcadia-app.pages.dev).
 - Keeps your saves before uninstalling and moves a save from one store to another.
 - Keeps GOG's DRM-free installers and your unused keys, tells you what left your library and tracks spending.
 
-Version 1 is still being tested: some of these features have not been checked with real games.
-
 ## Install
 
 Download the installer from the releases page, or build your own as described below. Requires Windows 10 or 11.
@@ -26,11 +24,11 @@ Download the installer from the releases page, or build your own as described be
 2. Genres, covers and game length come from IGDB through the Arcádia server. If you prefer your own key, create a [Twitch application](https://dev.twitch.tv/console/apps).
 3. Click a game to play it, install it, compare its copies or manage it.
 
-Saves are located with the [Ludusavi](https://github.com/mtkennerly/ludusavi-manifest) manifest, and DRM information comes from [PCGamingWiki](https://www.pcgamingwiki.com) when it answers the app.
+Saves are located with the [Ludusavi](https://github.com/mtkennerly/ludusavi-manifest) manifest, and DRM information comes from [PCGamingWiki](https://www.pcgamingwiki.com).
 
 ## Develop on Windows
 
-You need [Rust](https://rustup.rs) (MSVC toolchain), [Node.js](https://nodejs.org) 22.12 or newer and the Visual Studio Build Tools with the "Desktop development with C++" workload. WebView2 already ships with Windows 10 and 11.
+You need [Rust](https://rustup.rs) (MSVC toolchain), [Node.js](https://nodejs.org) (current LTS) and the Visual Studio Build Tools with the "Desktop development with C++" workload. It also needs WebView2, which comes with Windows.
 
 ```powershell
 npm install

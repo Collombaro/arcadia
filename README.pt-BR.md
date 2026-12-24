@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-Um lugar só para os jogos da Steam, GOG, Epic, Amazon Games e itch.io, e para os avulsos. App para Windows feito com Tauri 2, Rust, React e SQLite.
+Um lugar só para os jogos da Steam, GOG, Epic, Amazon Games e itch.io, e para os avulsos. App para Windows feito com Tauri, Rust, React e SQLite.
 
 As telas estão no [site da Arcádia](https://arcadia-app.pages.dev).
 
@@ -14,8 +14,6 @@ As telas estão no [site da Arcádia](https://arcadia-app.pages.dev).
 - Guarda saves antes de desinstalar e leva um save de uma loja para outra.
 - Guarda instaladores sem DRM da GOG e chaves ainda não usadas, avisa o que saiu da biblioteca e anota gastos.
 
-A versão 1 ainda está em teste: parte dessas funções não foi conferida com jogos reais.
-
 ## Instalar
 
 Baixe o instalador na página de releases, ou gere o seu como descrito abaixo. O Windows 10 ou 11 é necessário.
@@ -26,11 +24,11 @@ Baixe o instalador na página de releases, ou gere o seu como descrito abaixo. O
 2. Gêneros, capas e duração vêm do IGDB pelo servidor da Arcádia; se preferir a sua chave, crie uma [aplicação na Twitch](https://dev.twitch.tv/console/apps).
 3. Clique num jogo para jogar, instalar, comparar as cópias ou gerenciar.
 
-Os saves são localizados com o manifesto do [Ludusavi](https://github.com/mtkennerly/ludusavi-manifest) e os dados de DRM vêm do [PCGamingWiki](https://www.pcgamingwiki.com), quando ele responde ao app.
+Os saves são localizados com o manifesto do [Ludusavi](https://github.com/mtkennerly/ludusavi-manifest) e os dados de DRM vêm do [PCGamingWiki](https://www.pcgamingwiki.com).
 
 ## Desenvolver no Windows
 
-Precisa de [Rust](https://rustup.rs) (toolchain MSVC), [Node.js](https://nodejs.org) 22.12 ou mais novo e das Build Tools do Visual Studio com a carga "Desenvolvimento para desktop com C++". O WebView2 já vem no Windows 10 e 11.
+Precisa de [Rust](https://rustup.rs) (toolchain MSVC), [Node.js](https://nodejs.org) (LTS atual) e das Build Tools do Visual Studio com a carga "Desenvolvimento para desktop com C++". Também precisa do WebView2, que já vem no Windows.
 
 ```powershell
 npm install
