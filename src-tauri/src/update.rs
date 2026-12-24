@@ -65,7 +65,7 @@ fn refuse(playing: bool, downloading: bool) -> Result<()> {
 }
 
 fn idle(app: &AppHandle) -> Result<()> {
-    let playing = !app.state::<play::Playing>().open().is_empty();
+    let playing = app.state::<play::Playing>().busy();
     let queued: bool = app.state::<Database>().lock().query_row(
         "SELECT EXISTS(SELECT 1 FROM downloads WHERE state = 'running')",
         [],

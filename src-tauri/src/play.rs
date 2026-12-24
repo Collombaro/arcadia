@@ -76,6 +76,11 @@ impl Playing {
         open.map(|(copy, _)| *copy).collect()
     }
 
+    /// Há um jogo aberto ou abrindo.
+    pub fn busy(&self) -> bool {
+        !self.lock().is_empty()
+    }
+
     /// Anota um pedido novo. `None` se já há um em andamento; senão, diz se é o
     /// primeiro desta vez.
     fn call(&self, copy: i64) -> Option<bool> {
@@ -812,6 +817,16 @@ pub fn memory(conn: &Connection, group: i64) -> Result<Memory> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_game_still_opening_counts_as_busy() {
+        let playing = Playing::default();
+        assert!(!playing.busy());
+        playing.call(1);
+        assert!(playing.busy() && playing.open().is_empty());
+        playing.end(1);
+        assert!(!playing.busy());
+    }
 
     #[test]
     fn reads_the_gog_play_task() {
