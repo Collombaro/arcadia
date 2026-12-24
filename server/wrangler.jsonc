@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "arcadia",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "durable_objects": {
+    "bindings": [{ "name": "CATALOG", "class_name": "Catalog" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Catalog"] }],
+  // Só os nomes: os valores entram com `wrangler secret put` e nunca ficam no repositório.
+  // MAIL_KEY e REPORT_TO são opcionais: sem eles, só os relatos de problema não saem.
+  "secrets": { "required": ["TWITCH_CLIENT_ID", "TWITCH_CLIENT_SECRET"] }
+}

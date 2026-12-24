@@ -1,0 +1,308 @@
+import { useState } from "react";
+import { ErrorText, Page, Row, Section, TextButton } from "../components/Page";
+import { api, type CardSize, type Layout, type Settings, type Theme } from "../lib/api";
+import { size } from "../lib/format";
+import { STORE_NAME } from "../lib/stores";
+import { useQuery } from "../lib/useQuery";
+import { language, LANGUAGES, locale, setLanguage, t } from "../lib/i18n";
+
+const THEMES: [Theme, string][] = [
+  ["grafite", t("Grafite")],
+  ["fliperama", t("Fliperama")],
+  ["vinho", t("Vinho")],
+  ["gelo", t("Gelo")],
+];
+const LAYOUTS: [Layout, string, string][] = [
+  ["palco", t("Palco"), t("Destaque grande e fileiras.")],
+  ["estante", t("Estante"), t("Abas na lateral e grade de capas.")],
+  ["mesa", t("Mesa"), t("Lista rápida e página do jogo.")],
+  ["vitrine", t("Vitrine"), t("Um jogo por vez, para controle.")],
+  ["painel", t("Painel"), t("Resumo com repetidos, disco e chaves.")],
+];
+const CARD_SIZES: [CardSize, string][] = [
+  ["small", t("Pequenas")],
+  ["medium", t("Médias")],
+  ["large", t("Grandes")],
+];
+
+/** Os blocos de cada layout: posição e tamanho em porcentagem, e o quanto chamam a atenção. */
+const SHAPES: Record<Layout, [left: number, top: number, width: number, height: number, tone: string][]> = {
+  palco: [
+    [0, 0, 100, 10, "bg-panel"],
+    [0, 10, 40, 42, "bg-panel"],
+    [40, 10, 60, 42, "bg-line"],
+    ...[4, 28, 52, 76].map((left): [number, number, number, number, string] => [left, 60, 20, 14, "bg-raised"]),
+    ...[4, 19, 34, 49, 64, 79].map((left): [number, number, number, number, string] => [left, 82, 12, 18, "bg-raised"]),
+  ],
+  estante: [
+    [0, 0, 18, 100, "bg-panel"],
+    ...[8, 40, 72].flatMap((top) =>
+      [23, 38, 53, 68, 83].map((left): [number, number, number, number, string] => [left, top, 12, 26, "bg-raised"]),
+    ),
+  ],
+  mesa: [
+    [0, 0, 18, 100, "bg-panel"],
+    ...[6, 19, 32, 45, 58, 71, 84].map((top): [number, number, number, number, string] => [21, top, 22, 8, "bg-raised"]),
+    [47, 0, 53, 52, "bg-line"],
+    [47, 52, 53, 26, "bg-panel"],
+  ],
+  vitrine: [
+    [0, 0, 100, 10, "bg-panel"],
+    [39, 18, 22, 56, "bg-line"],
+    [21, 26, 15, 40, "bg-raised"],
+    [64, 26, 15, 40, "bg-raised"],
+    [30, 82, 40, 7, "bg-raised"],
+  ],
+  painel: [
+    [0, 0, 18, 100, "bg-panel"],
+    ...[22, 48, 74].map((left): [number, number, number, number, string] => [left, 7, 22, 16, "bg-raised"]),
+    [18, 30, 33, 34, "bg-panel"],
+    [51, 30, 49, 34, "bg-line"],
+    ...[22, 37, 52, 67, 82].map((left): [number, number, number, number, string] => [left, 74, 12, 26, "bg-raised"]),
+  ],
+};
+
+/** O desenho do layout, nas cores do tema em uso. */
+function Thumbnail({ layout }: { layout: Layout }) {
+  return (
+    <span aria-hidden="true" className="relative block aspect-[16/10] overflow-hidden border border-line bg-ground">
+      {SHAPES[layout].map(([left, top, width, height, tone], index) => (
+        <span
+          key={index}
+          className={`absolute ${tone}`}
+          style={{ left: `${left}%`, top: `${top}%`, width: `${width}%`, height: `${height}%` }}
+        />
+      ))}
+    </span>
+  );
+}
+
+interface Props {
+  settings: Settings;
+  onChange: (settings: Settings) => void;
+  onReport: () => void;
+  error?: string;
+}
+
+export function SettingsPage({ settings, onChange, error, onReport }: Props) {
+  const info = useQuery(api.appInfo);
+  const backups = useQuery(api.backupsSize);
+  const [advanced, setAdvanced] = useState(false);
+
+  return (
+    <Page title={t("Configurações")}>
+      <Section title={t("Layout")}>
+        <div role="group" aria-label={t("Layout")} className="grid grid-cols-5 gap-3 pb-2">
+          {LAYOUTS.map(([value, label, detail]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={settings.layout === value}
+              onClick={() => onChange({ ...settings, layout: value })}
+              className="flex flex-col justify-start text-left"
+            >
+              <Thumbnail layout={value} />
+              <span
+                className={`mt-1.5 border-t-2 pt-1 font-medium ${settings.layout === value ? "border-accent" : "border-transparent text-soft"}`}
+              >
+                {label}
+              </span>
+              <span className="text-sm text-soft">{detail}</span>
+            </button>
+          ))}
+        </div>
+      </Section>
+
+      <Section title={t("Cores")}>
+        <div role="group" aria-label={t("Cores")} className="grid grid-cols-4 gap-3 pb-2">
+          {THEMES.map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={settings.theme === value}
+              onClick={() => onChange({ ...settings, theme: value })}
+              className="text-left"
+            >
+              {/* data-theme aqui faz a amostra usar as cores do próprio tema. */}
+              <span data-theme={value} className="flex h-14 border border-line bg-ground">
+                <span className="mt-auto h-5 flex-1 bg-raised" />
+                <span className="w-4 bg-accent" />
+              </span>
+              <span
+                className={`mt-1.5 block border-t-2 pt-1 ${
+                  settings.theme === value ? "border-accent" : "border-transparent text-soft"
+                }`}
+              >
+                {label}
+              </span>
+            </button>
+          ))}
+        </div>
+      </Section>
+
+      <Section title={t("Capas na biblioteca")}>
+        <div role="group" aria-label={t("Tamanho das capas")} className="flex gap-6 pb-2">
+          {CARD_SIZES.map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={settings.cardSize === value}
+              onClick={() => onChange({ ...settings, cardSize: value })}
+              className={`border-b-2 pb-0.5 ${
+                settings.cardSize === value
+                  ? "border-accent"
+                  : "border-transparent text-soft hover:text-ink"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {error && <ErrorText>{error}</ErrorText>}
+      </Section>
+
+      <Section title={t("Idioma")}>
+        <div role="group" aria-label={t("Idioma")} className="flex gap-6 pb-2">
+          {LANGUAGES.map(({ id, name }) => (
+            <button
+              key={id}
+              type="button"
+              lang={id}
+              aria-pressed={language === id}
+              onClick={() => id !== language && setLanguage(id)}
+              className={`border-b-2 pb-1 ${language === id ? "border-accent" : "border-transparent text-soft"}`}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+      </Section>
+
+      <Section title={t("Onde parei?")} hint={t("Ao fechar um jogo, a Arcádia pergunta onde você parou.")}>
+        <label className="flex items-center gap-3 pb-2">
+          <input
+            type="checkbox"
+            checked={!settings.noScreenshots}
+            onChange={(e) => onChange({ ...settings, noScreenshots: !e.target.checked })}
+          />
+          {t("Guardar um print da tela do jogo durante a sessão, só no seu PC")}
+        </label>
+      </Section>
+
+      <Section
+        title={t("Cópia dos saves")}
+        hint={t("Ao fechar um jogo, a Arcádia guarda os saves. Ficam as 5 últimas cópias de cada um.")}
+      >
+        <label className="flex items-center gap-3 pb-2">
+          <input
+            type="checkbox"
+            checked={!settings.noBackups}
+            onChange={(e) => onChange({ ...settings, noBackups: !e.target.checked })}
+          />
+          {t("Copiar os saves automaticamente")}
+        </label>
+        <p className="text-sm text-soft">
+          {t("{valor} Saves com mais de 500 MB ficam de fora.", { valor: backups.data === undefined ? t("Medindo") : t("Ocupando {data}.", { data: size(backups.data) }) })}
+        </p>
+      </Section>
+
+      <Section title={t("Ajuda")}>
+        <TextButton onClick={onReport}>{t("Relatar um problema")}</TextButton>
+        {info.data && (
+          <p className="text-narrow pt-2 text-sm text-soft">{t("Arcádia {version}", { version: info.data.version })}</p>
+        )}
+      </Section>
+
+      <Section title={t("Avançado")} hint={t("Para descobrir por que algo não funciona.")}>
+        <TextButton open={advanced} onClick={() => setAdvanced(!advanced)}>
+          {advanced ? t("Esconder o diagnóstico") : t("Mostrar o diagnóstico")}
+        </TextButton>
+      </Section>
+      {advanced && <Diagnostics />}
+    </Page>
+  );
+}
+
+/** Programas das lojas, logins, erros e dados. */
+function Diagnostics() {
+  const info = useQuery(api.appInfo);
+  const tools = useQuery(api.checkTools);
+  const vault = useQuery(api.checkCredentials);
+  const [folderError, setFolderError] = useState<string>();
+
+  function openFolder() {
+    api.openDataFolder().then(
+      () => setFolderError(undefined),
+      (e) => setFolderError(String(e)),
+    );
+  }
+
+  return (
+    <>
+      <Section
+        title={t("Ferramentas das lojas")}
+        hint={t("Programas que a Arcádia usa para falar com a Epic, a GOG e a Amazon.")}
+      >
+        {tools.error && <ErrorText>{tools.error}</ErrorText>}
+        {tools.data?.map((tool) => (
+          <Row
+            key={tool.name}
+            label={STORE_NAME[tool.store]}
+            detail={tool.error ?? tool.name}
+          >
+            <span className={tool.error ? "text-danger" : "text-narrow text-soft"}>
+              {tool.error ? t("Com problema") : t("versão {version}", { version: tool.version })}
+            </span>
+          </Row>
+        ))}
+        <TextButton onClick={tools.reload} disabled={tools.loading}>
+          {tools.loading ? t("Verificando") : t("Verificar de novo")}
+        </TextButton>
+      </Section>
+
+      <Section title={t("Logins")} hint={t("Ficam no cofre do sistema, nunca no banco da biblioteca.")}>
+        <Row label={t("Cofre de credenciais")} detail={vault.error}>
+          <span className={vault.error ? "text-danger" : "text-soft"}>
+            {vault.loading ? t("Verificando") : vault.error ? t("Com problema") : t("Funcionando")}
+          </span>
+        </Row>
+      </Section>
+
+      <Section title={t("Registro de erros")} hint={t("O que falhou, do mais novo para o mais antigo.")}>
+        <ErrorLog />
+      </Section>
+
+      <Section title={t("Dados")}>
+        <Row label={t("Banco da biblioteca")} detail={info.error ?? info.data?.databasePath}>
+          <TextButton onClick={openFolder}>{t("Abrir pasta")}</TextButton>
+        </Row>
+        {folderError && <ErrorText>{folderError}</ErrorText>}
+        {info.data && (
+          <p className="text-narrow text-sm text-soft">
+            {t("Arcádia {version}, banco versão {schemaVersion}", { version: info.data.version, schemaVersion: info.data.schemaVersion })}
+          </p>
+        )}
+      </Section>
+    </>
+  );
+}
+
+/** O arquivo guarda a hora em UTC. Aqui vale a do relógio da pessoa. */
+const localTimes = (log: string) =>
+  log.replace(/^(\S+) (\S+Z)/gm, (_, day, time) => new Date(`${day}T${time}`).toLocaleString(locale));
+
+function ErrorLog() {
+  const log = useQuery(api.readLog);
+  return (
+    <div className="pb-2">
+      {log.error && <ErrorText>{log.error}</ErrorText>}
+      {log.data === "" && <p className="text-soft">{t("Nenhum erro registrado.")}</p>}
+      {log.data && (
+        <pre className="max-h-48 overflow-auto border border-line p-2 text-xs select-text">
+          {localTimes(log.data)}
+        </pre>
+      )}
+      <TextButton onClick={log.reload}>{t("Atualizar")}</TextButton>
+    </div>
+  );
+}

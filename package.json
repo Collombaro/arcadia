@@ -1,0 +1,36 @@
+{
+  "name": "arcadia",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "node scripts/check-translations.mjs && tsc && vite build",
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "build:dev-app": "tauri build --features dev --config src-tauri/tauri.dev-build.conf.json",
+    "build:clean-app": "tauri build --features clean --config src-tauri/tauri.clean-build.conf.json",
+    "sidecars": "node scripts/fetch-sidecars.mjs",
+    "test": "npm run sidecars && cargo test --manifest-path src-tauri/Cargo.toml",
+    "verificar": "node scripts/verificar.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@tauri-apps/api": "^2",
+    "@tauri-apps/plugin-opener": "^2",
+    "lucide-react": "^1.94.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@tauri-apps/cli": "^2",
+    "@types/react": "^19.1.8",
+    "@types/react-dom": "^19.1.6",
+    "@vitejs/plugin-react": "^6.0.2",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~6.0.3",
+    "vite": "^8.0.16"
+  }
+}

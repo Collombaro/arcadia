@@ -1,0 +1,94 @@
+# CLAUDE.md
+
+Guia para agentes de IA e para quem contribui com a Arcádia: um app para Windows que junta as bibliotecas da Steam, GOG, Epic, Amazon Games e outras fontes. É software livre (veja [LICENSE](LICENSE)). O [README](README.pt-BR.md) explica o que o app faz.
+
+Código, comentários, mensagens de erro e documentação são em português. Nomes de identificadores e mensagens de commit são em inglês. O que apresenta o projeto para fora (README, descrição do repositório e notas de versão) existe em inglês e português: mudou um, mude o outro.
+
+## Começar
+
+Precisa de Rust estável, Node.js 22.12 ou mais novo e, no Windows, das Build Tools do Visual Studio (C++).
+
+```sh
+npm install
+npm run tauri dev        # abre o app com recarga automática
+npm run verificar        # tudo que precisa passar antes de um commit
+npm run tauri build      # instalador em src-tauri/target/release/bundle/nsis
+npm run build:dev-app    # "Arcadia Dev": banco, logins e ícone separados
+```
+
+No Ubuntu, `bash scripts/preparar-linux.sh` instala o necessário, inclusive para checar o código de Windows sem um Windows. O app só é suportado no Windows: passar no Linux não prova que funciona.
+
+## Arquitetura
+
+| Caminho | O que tem |
+| --- | --- |
+| `src/pages`, `src/components` | Interface em React e Tailwind |
+| `src/lib/api.ts` | Única ponte com o backend (`invoke`) e os tipos das respostas |
+| `src-tauri/src/commands.rs` | Comandos do Tauri |
+| `src-tauri/src/stores/` | Integração com cada loja |
+| `src-tauri/src/metadata/` | IGDB e PCGamingWiki |
+| `src-tauri/src/session.rs`, `credentials.rs`, `login.rs` | Logins e cofre do sistema |
+| `src-tauri/src/tools.rs` | Legendary, gogdl e Nile, chamados como processos separados |
+| `server/` | Worker da Cloudflare: guarda a chave do IGDB e manda os relatos de problema por e-mail |
+| `src-tauri/src/db.rs`, `src-tauri/migrations/` | SQLite e esquema |
+
+Dados do usuário ficam na pasta de dados do app (`%APPDATA%`), e logins no Gerenciador de Credenciais do Windows. O servidor só recebe títulos e números de jogos, para buscar os dados deles, e os relatos que a pessoa manda.
+
+## Convenções
+
+- **Comando novo:** escreva em `commands.rs`, registre em `lib.rs` e exponha em `src/lib/api.ts`. Componentes não chamam `invoke` direto.
+- **Textos da interface:** todo texto visível passa por `t("texto em português")` e ganha inglês e espanhol em `src/lib/locales/texts.ts`. O `npm run build` falha se faltar. Frases que vêm do Rust entram na lista `ENGINE` do mesmo arquivo, e essa o build não confere.
+- **Erros:** use o `Error` de `error.rs`, com mensagem que a pessoa entenda e que diga o que fazer. Fora de testes, nada de `unwrap` em dado que vem de loja, arquivo ou rede.
+- **Banco:** mudança de esquema é um arquivo novo em `migrations/`, com o próximo número, listado em `db.rs`. Migração publicada nunca é editada. Se dois branches usarem o mesmo número, o que entra depois renumera.
+- **Código só de Windows:** fica atrás de `cfg(windows)` e precisa passar na checagem para Windows.
+- **Testes:** ficam no próprio módulo (`mod tests`). Regra nova ou bug corrigido vem com teste. Teste não acessa rede, contas reais nem o cofre do sistema: use respostas de exemplo e o trait `Vault`.
+- **Dependências:** prefira o que já existe. Uma nova precisa ter licença compatível com a GPLv3 e manutenção ativa, e vai com o lockfile atualizado.
+- **Ferramentas das lojas:** versão e SHA-256 são fixos em `scripts/fetch-sidecars.mjs`. Ao atualizar, baixe do repositório oficial e confira o que mudou antes de trocar o hash.
+
+## Interface
+
+- Nenhuma loja fixa na navegação: as abas nascem do que a pessoa conectou.
+- Conectar uma loja é um botão, com o login na página da própria loja. Chave ou código só como alternativa.
+- O padrão é o layout Palco com a paleta Grafite; outros layouts e temas são opção da pessoa e não são descartados. Cantos retos, fonte Archivo. Sem pílulas, brilhos ou ícones decorativos.
+- A barra do topo leva o essencial. Função de apoio nova entra no menu Perfil, não em aba genérica.
+- Memória importa: pagine listas grandes e meça o pico ao mexer em capas ou rolagem.
+- Mudança visual vem com print. Use `--exemplo` (Arcádia Dev ou build de debug) para não expor uma biblioteca real.
+
+## Segurança e privacidade
+
+- Nenhum segredo no repositório, em logs, em mensagens de erro, em issues ou em testes. O Client Secret do IGDB e a chave do e-mail ficam só no servidor (`server/README.pt-BR.md`), nunca no app.
+- A Arcádia não vê nem guarda senhas: o login acontece na página da loja.
+- Tokens ficam no cofre. Os arquivos que as CLIs exigem só existem enquanto elas rodam.
+- Processos externos recebem argumentos separados, nunca uma linha montada para um shell. A única exceção são os comandos que a própria pessoa escreveu para rodar antes ou depois de um jogo: nada vindo de loja, manifesto ou arquivo importado entra neles.
+- Nada que grave na conta da pessoa numa loja, como liberar conquista, sem ela pedir. Nada que altere o jogo ou leia a memória dele quando houver anti-cheat.
+- Nomes e caminhos vindos das lojas ou de manifestos não são confiáveis: valide antes de usar em disco, e nunca apague fora da pasta esperada.
+- Não afrouxe a CSP (`tauri.conf.json`) nem as permissões (`capabilities/`) sem explicar o motivo no commit.
+- Nada de telemetria.
+- Bancos, logs, prints e exemplos de resposta com dados reais de alguém não entram no repositório.
+
+## Antes do commit
+
+`npm run verificar` precisa passar: versões iguais, migrações intactas, sem segredos, interface, formatação, clippy sem avisos, testes e, no Linux, a checagem para Windows. No Windows, o código já é compilado para Windows pelo clippy e pelos testes.
+
+Se falhar, conserte a causa. Não pule teste, não silencie aviso e não afrouxe a verificação.
+
+Faça um commit por mudança, com o assunto dizendo o que muda ("Fix the tabs in narrow windows"). Não misture refatoração com correção.
+
+Ao relatar o trabalho, separe o que foi **testado no Windows com conta, jogo ou serviço real** do que só passou nos testes automáticos. Ações que instalam, apagam ou sobrescrevem jogos e saves só são testadas com autorização do dono da máquina e com cópia do que pode se perder.
+
+## Auditoria de segurança antes de toda release
+
+Obrigatória antes de publicar uma release ou distribuir um instalador.
+
+1. Dependências: `npm audit` e `cargo audit --file src-tauri/Cargo.lock` (se faltar, `cargo install cargo-audit --locked`). Confira também se há aviso de segurança para as versões fixadas de Legendary, gogdl e Nile.
+2. Código: revise o que mudou desde a última release (na primeira, o projeto todo), com atenção a tokens, login, chamadas às CLIs, caminhos de arquivo e permissões do Tauri. Use revisores automáticos se houver (`/security-review` ou as skills de auditoria da Trail of Bits).
+3. Falha que exponha conta, token ou arquivo da pessoa impede a release até ser corrigida. As outras são registradas com a decisão tomada.
+4. Anote nas notas da release o que foi auditado, com quais ferramentas e o que ficou de fora.
+
+Vulnerabilidade encontrada por alguém de fora não deve ser descrita em issue pública antes da correção: avise o mantenedor em particular.
+
+## Release
+
+1. Auditoria acima e `npm run verificar`.
+2. Mesma versão em `package.json`, `src-tauri/Cargo.toml` e `src-tauri/tauri.conf.json`.
+3. Gere o instalador no Windows e teste a instalação por cima da versão anterior, para conferir a migração do banco.

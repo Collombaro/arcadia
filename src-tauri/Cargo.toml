@@ -1,0 +1,67 @@
+[package]
+name = "arcadia"
+version = "1.0.0"
+description = "Hub de bibliotecas de jogos: Steam, GOG, Epic e Amazon"
+authors = ["João Gabriel"]
+license = "GPL-3.0-or-later"
+edition = "2024"
+
+
+[lib]
+# The `_lib` suffix may seem redundant but it is necessary
+# to make the lib name unique and wouldn't conflict with the bin name.
+# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "arcadia_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[features]
+# Arcádia Dev: exemplo, diagnóstico e cofre separados.
+dev = []
+# Arcádia Teste: a versão do usuário, com cofre próprio.
+clean = []
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+keyring = "4"
+tauri-plugin-shell = "2"
+tauri-plugin-single-instance = "2"
+thiserror = "2"
+unicode-normalization = "0.1.26"
+futures-util = { version = "0.3.34", default-features = false, features = ["std", "async-await"] }
+tokio = { version = "1", features = ["macros", "sync", "time"] }
+base64 = "0.23"
+reqwest = { version = "0.13", default-features = false, features = ["form", "http2", "json", "multipart", "native-tls", "query", "system-proxy"] }
+sysinfo = { version = "0.40", default-features = false, features = ["disk", "gpu", "system"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+serde_yaml_ng = "0.10"
+md-5 = "0.11.0"
+flate2 = "1"
+sha2 = "0.11"
+getrandom = "0.4"
+tauri-plugin-dialog = "2"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56"
+# As mesmas versões que o Tauri usa.
+webview2-com = "0.39"
+windows-core = "0.62"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Storage_Xps", "Win32_UI_HiDpi", "Win32_UI_WindowsAndMessaging"] }
+
+
+# Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true
+
+[dev-dependencies]
+tempfile = "3.27.0"

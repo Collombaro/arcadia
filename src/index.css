@@ -1,0 +1,234 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: "Archivo Variable", "Segoe UI", sans-serif;
+
+  --color-ground: var(--ground);
+  --color-panel: var(--panel);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-edge: var(--edge);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-danger: var(--danger);
+}
+
+/* Temas. Os nomes batem com `Theme` em src-tauri/src/settings.rs. */
+:root,
+[data-theme="grafite"] {
+  color-scheme: dark;
+  --ground: #151618;
+  --panel: #1f2124;
+  --raised: #2b2e32;
+  --line: #3b3f45;
+  /* A linha de um campo de texto: pelo menos 3:1 sobre qualquer fundo do tema. */
+  --edge: #7b828b;
+  --ink: #f1f2f3;
+  --soft: #a4a9b0;
+  --accent: #ffffff;
+  --on-accent: #111214;
+  --danger: #ff9b8a;
+}
+[data-theme="fliperama"] {
+  --ground: #15121f;
+  --panel: #211c31;
+  --raised: #2e2745;
+  --line: #40375e;
+  --edge: #8478ab;
+  --ink: #f3effc;
+  --soft: #aba2c4;
+  --accent: #ff5c98;
+  --on-accent: #1d0a14;
+  --danger: #ffb35c;
+}
+[data-theme="vinho"] {
+  --ground: #1c1014;
+  --panel: #2a181e;
+  --raised: #3a222a;
+  --line: #50303a;
+  --edge: #a87781;
+  --ink: #f8eeee;
+  --soft: #c2a4a9;
+  --accent: #ff7a66;
+  --on-accent: #260b07;
+  /* Amarelo: um vermelho se confundiria com a cor dos botões. */
+  --danger: #ffc861;
+}
+[data-theme="gelo"] {
+  color-scheme: light;
+  --ground: #eef2f8;
+  --panel: #ffffff;
+  --raised: #dde5f2;
+  --line: #b9c5d9;
+  --edge: #66758f;
+  --ink: #142036;
+  --soft: #51607a;
+  --accent: #2f5bea;
+  --on-accent: #ffffff;
+  --danger: #b3261e;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-ground font-sans text-ink antialiased;
+    font-size: 15px;
+    cursor: default;
+    user-select: none;
+  }
+  button {
+    cursor: default;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+}
+
+/* Títulos usam o corte largo da Archivo; números e detalhes, o estreito. */
+@utility title-wide {
+  font-weight: 750;
+  font-stretch: 118%;
+  letter-spacing: -0.015em;
+}
+@utility text-narrow {
+  font-stretch: 84%;
+  font-variant-numeric: tabular-nums;
+}
+
+/* No fim de uma fileira, o gesto do trackpad não puxa a página nem estica a borda. */
+@layer base {
+  * {
+    overscroll-behavior-x: none;
+  }
+  html,
+  body,
+  main {
+    overscroll-behavior: none;
+  }
+}
+
+/* Filtros e escolhas: todos da mesma altura, sem contorno. O ligado fica cheio.
+   Sobre um painel, `--control` clareia o fundo. */
+@utility control {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: 2rem;
+  padding-inline: 0.625rem;
+  white-space: nowrap;
+  background: var(--control, var(--panel));
+  color: var(--soft);
+  &:hover {
+    background: var(--raised);
+    color: var(--ink);
+  }
+}
+/* O botão principal de uma tela. */
+@utility primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+  &:hover {
+    filter: brightness(1.1);
+  }
+  &:disabled {
+    background: var(--raised);
+    color: var(--soft);
+    filter: none;
+  }
+}
+/* Campo de texto: a linha de baixo mostra onde escrever. */
+@utility field {
+  min-width: 0;
+  border-bottom: 1px solid var(--edge);
+  background: transparent;
+  padding-block: 0.25rem;
+  outline: none;
+  &::placeholder {
+    color: var(--soft);
+  }
+  &:focus {
+    border-color: var(--ink);
+    box-shadow: 0 1px 0 var(--ink);
+  }
+}
+@utility control-on {
+  background: var(--ink);
+  color: var(--ground);
+  &:hover {
+    background: var(--ink);
+    color: var(--ground);
+    opacity: 0.88;
+  }
+}
+
+/* Sem o azul padrão do navegador nas caixas de marcar. */
+input,
+progress {
+  accent-color: var(--color-ink);
+}
+
+/* A barra nativa segue a cor do sistema em alguns motores (verde, por exemplo). */
+progress {
+  appearance: none;
+  border: 0;
+  background: var(--color-line);
+}
+progress::-webkit-progress-bar {
+  background: var(--color-line);
+}
+progress::-webkit-progress-value {
+  background: var(--color-ink);
+}
+
+/* Troca de jogo na Vitrine. Transição, e não animação: quem passa vários jogos
+   rápido não espera nenhuma terminar. */
+.vitrine-cover {
+  transition:
+    transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 280ms ease-out,
+    outline-color 200ms ease-out;
+  animation: vitrine-in 280ms ease-out;
+}
+.vitrine-text {
+  animation: vitrine-text 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.vitrine-aside {
+  transition: translate 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.vitrine-panel {
+  animation: vitrine-panel 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes vitrine-panel {
+  from {
+    opacity: 0;
+    transform: translateX(-3rem);
+  }
+}
+@keyframes vitrine-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes vitrine-text {
+  from {
+    opacity: 0;
+    transform: translateX(var(--from));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vitrine-aside,
+  .vitrine-cover,
+  .vitrine-panel,
+  .vitrine-text {
+    transition: none;
+    animation: none;
+  }
+}

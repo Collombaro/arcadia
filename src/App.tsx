@@ -1,0 +1,219 @@
+import { useEffect, useState } from "react";
+import { LoginNotice } from "./components/LoginNotice";
+import { NoticeBar } from "./components/NoticeBar";
+import { NotePrompt } from "./components/NotePrompt";
+import { TopBar, type View } from "./components/TopBar";
+import { api, onLibraryChanged, type Filters, type Settings } from "./lib/api";
+import { useQuery } from "./lib/useQuery";
+import { DownloadsPage } from "./pages/DownloadsPage";
+import { DuplicatesPage } from "./pages/DuplicatesPage";
+import { IntegrationsPage } from "./pages/IntegrationsPage";
+import { LibraryPage, NO_FILTERS } from "./pages/LibraryPage";
+import { ReportPage } from "./pages/ReportPage";
+import { SettingsPage } from "./pages/SettingsPage";
+import { StatsPage } from "./pages/StatsPage";
+import { Vitrine } from "./components/Vitrine";
+import { InstallersPage } from "./pages/InstallersPage";
+import { KeysPage } from "./pages/KeysPage";
+import { OwnedPage } from "./pages/OwnedPage";
+import { WelcomePage } from "./pages/WelcomePage";
+
+/** Onde a pessoa estava, para recarregar a tela não perder a aba nem os filtros. */
+const PLACE = "lugar";
+
+function lastPlace(): { view: View; search: string; filters: Filters } {
+  const start = { view: { page: "library", store: null } as View, search: "", filters: NO_FILTERS };
+  try {
+    const saved = JSON.parse(window.sessionStorage.getItem(PLACE) ?? "{}");
+    return { ...start, ...saved, filters: { ...NO_FILTERS, ...saved.filters } };
+  } catch {
+    return start;
+  }
+}
+
+export default function App() {
+  const [place] = useState(lastPlace);
+  const [view, setView] = useState<View>(place.view);
+  const [search, setSearch] = useState(place.search);
+  const [filters, setFilters] = useState<Filters>(place.filters);
+  useEffect(
+    () => window.sessionStorage.setItem(PLACE, JSON.stringify({ view, search, filters })),
+    [view, search, filters],
+  );
+  const summary = useQuery(api.librarySummary);
+  const [revision, setRevision] = useState(0);
+  const [attention, setAttention] = useState({ removed: 0, keys: 0 });
+  const [settings, setSettings] = useState<Settings>({ cardSize: "medium", theme: "grafite", layout: "palco", noScreenshots: false, noBackups: false, currency: "" });
+  const [settingsError, setSettingsError] = useState<string>();
+  /** O jogo que outra tela pediu para abrir. */
+  const [opened, setOpened] = useState<{ id: number }>();
+  const [controller, setController] = useState(false);
+  /** A primeira abertura guiada. Decidida uma vez: conectar uma loja não a encerra. */
+  const [welcome, setWelcome] = useState<boolean>();
+  const loaded = summary.data;
+  if (loaded && welcome === undefined) setWelcome(!loaded.stores.some((s) => s.connected));
+
+  useEffect(() => {
+    api.getSettings().then(setSettings, (e) => setSettingsError(String(e)));
+  }, []);
+
+  const { reload } = summary;
+  useEffect(
+    () =>
+      onLibraryChanged(() => {
+        reload();
+        setRevision((n) => n + 1);
+      }),
+    [reload],
+  );
+
+  // F5 busca as novidades das lojas, sem recarregar a tela.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "F5" && !(e.ctrlKey && e.key.toLowerCase() === "r")) return;
+      e.preventDefault();
+      if (!e.repeat) void api.syncLibrary(null).catch(() => {});
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
+
+  useEffect(() => {
+    Promise.all([api.removed(), api.keys()]).then(
+      ([removed, keys]) =>
+        setAttention({
+          removed: removed.filter((item) => !item.seen).length,
+          keys: keys.filter((key) => key.expiring).length,
+        }),
+      () => {},
+    );
+  }, [revision, view.page]);
+
+  // A aba de uma loja desconectada some.
+  const store = view.page === "library" ? view.store : null;
+  const gone = summary.data?.stores.some((s) => s.store === store && !s.connected);
+  const emptied = view.page === "library" && view.family && summary.data?.family === null;
+  useEffect(() => {
+    if (gone) setView({ page: "library", store: null });
+    else if (emptied) setView({ page: "library", store: "steam" });
+  }, [gone, emptied]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = settings.theme;
+  }, [settings.theme]);
+
+  async function changeSettings(next: Settings) {
+    const previous = settings;
+    setSettings(next);
+    try {
+      await api.saveSettings(next);
+      setSettingsError(undefined);
+    } catch (e) {
+      setSettings(previous);
+      setSettingsError(String(e));
+    }
+  }
+
+  function changeSearch(text: string) {
+    setSearch(text);
+    if (view.page !== "library") setView({ page: "library", store: null });
+  }
+
+  /** Outra aba começa sem a busca da anterior. */
+  function navigate(next: View) {
+    if (next.page !== "library" || view.page !== "library" || next.store !== view.store) setSearch("");
+    setOpened(undefined);
+    setView(next);
+  }
+
+  /** Vai para a biblioteca com este jogo aberto. */
+  function openGame(id: number) {
+    setFilters(NO_FILTERS);
+    navigate({ page: "library", store: null });
+    setOpened({ id });
+  }
+
+  const side = ["estante", "mesa", "painel"].includes(settings.layout);
+  // Sem jogos, a Vitrine não tem o que mostrar: vale a tela de boas-vindas.
+  const family = view.page === "library" && !!view.family;
+  const vitrine = settings.layout === "vitrine" && !family && (summary.data?.total ?? 0) > 0;
+
+  return (
+    <div className={`flex h-full ${side ? "" : "flex-col"}`}>
+      <TopBar
+        side={side}
+        onController={() => setController(true)}
+        view={view}
+        onNavigate={navigate}
+        summary={summary.data}
+        searchable={view.page === "library" && !welcome && (summary.data?.total ?? 0) > 0}
+        search={search}
+        onSearch={changeSearch}
+        attention={attention}
+      />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      {!welcome && <LoginNotice stores={summary.data?.stores ?? []} />}
+      <main key={view.page} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+        {view.page === "library" && vitrine && !welcome && !search && !opened && !controller && (
+          <Vitrine
+            revision={revision}
+            summary={summary.data}
+            chosen={view.store}
+            onChoose={(store) => navigate({ page: "library", store })}
+          />
+        )}
+        {view.page === "library" && welcome && summary.data && (
+          <WelcomePage summary={summary.data} onDone={() => setWelcome(false)} />
+        )}
+        {view.page === "library" && !welcome && !(vitrine && !search && !opened) && (
+          <LibraryPage
+            layout={settings.layout === "vitrine" ? "palco" : settings.layout}
+            onNavigate={(page) => navigate({ page })}
+            onSearchIn={(store) => setView({ page: "library", store })}
+            store={view.store}
+            family={family}
+            opened={opened}
+            search={search}
+            filters={filters}
+            onFilter={setFilters}
+            revision={revision}
+            summary={summary.data}
+            cardSize={settings.cardSize}
+            onConnect={() => setWelcome(true)}
+          />
+        )}
+        {view.page === "duplicates" && (
+          <DuplicatesPage revision={revision} onOpen={openGame} />
+        )}
+        {view.page === "downloads" && <DownloadsPage onOpen={openGame} />}
+        {view.page === "stats" && <StatsPage
+            revision={revision}
+            onOpen={openGame}
+            currency={settings.currency}
+            onCurrency={(currency) => void changeSettings({ ...settings, currency })}
+          />}
+        {view.page === "owned" && <OwnedPage onOpen={openGame} />}
+        {view.page === "keys" && <KeysPage />}
+        {view.page === "installers" && <InstallersPage />}
+        {view.page === "integrations" && (
+          <IntegrationsPage summary={summary.data} error={summary.error} revision={revision} />
+        )}
+        {view.page === "settings" && (
+          <SettingsPage
+            settings={settings}
+            onChange={changeSettings}
+            error={settingsError}
+            onReport={() => setView({ page: "report" })}
+          />
+        )}
+        {view.page === "report" && <ReportPage />}
+      </main>
+      <NoticeBar />
+      <NotePrompt />
+      </div>
+      {controller && (
+        <Vitrine revision={revision} summary={summary.data} onExit={() => setController(false)} />
+      )}
+    </div>
+  );
+}
