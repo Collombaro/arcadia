@@ -80,6 +80,17 @@ npm run build:clean-app
 
 Builds the same version users get, without the development tools but with its own database and logins. Use it to test the first run without touching the data of the regular version.
 
+## Code signing policy
+
+Signed releases use free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). A release that is not signed says so in its notes. Signed installers are built by GitHub Actions from this repository ([workflow](.github/workflows/installer.yml)), and each signature is approved by hand.
+
+- Committers and reviewers: [Collombaro](https://github.com/Collombaro)
+- Approvers: [Collombaro](https://github.com/Collombaro)
+
+## Privacy
+
+Arcádia has no telemetry. See the [privacy policy](PRIVACY.md) for everything it sends over the network.
+
 ## License
 
 GPLv3 or later. See [LICENSE](LICENSE). The store tools that ship with the app, such as [Legendary](https://github.com/legendary-gl/legendary), [gogdl](https://github.com/Heroic-Games-Launcher/heroic-gogdl) and [Nile](https://github.com/imLinguin/nile), are separate projects with their own licenses.

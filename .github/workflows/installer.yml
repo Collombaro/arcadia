@@ -1,0 +1,118 @@
+# Gera o instalador de Windows a partir do repositório, sem depender do PC de ninguém.
+# A assinatura pela SignPath só liga quando a variável SIGNPATH_ORGANIZATION_ID existir,
+# e nunca roda em pull request. Cada pedido de assinatura espera a aprovação do mantenedor.
+name: Installer
+
+on:
+  # A main só recebe lançamento e hotfix.
+  push:
+    branches: [main]
+  workflow_dispatch:
+  # Confere o próprio workflow quando ele muda, sem assinar.
+  pull_request:
+    paths: [.github/workflows/installer.yml]
+
+permissions:
+  contents: read
+  actions: read # a SignPath confere de qual execução veio o arquivo
+
+jobs:
+  installer:
+    name: Installer
+    runs-on: windows-2025
+    timeout-minutes: 180
+    env:
+      SIGN: ${{ github.event_name != 'pull_request' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+    steps:
+      # Sem cache: nada de uma execução anterior entra num arquivo que vai ser assinado.
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - name: Versão
+        id: version
+        shell: bash
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - run: npm ci
+      - name: Compilar o app
+        shell: pwsh
+        run: |
+          # O Rust grava no executável o caminho das dependências, com a pasta de usuário.
+          $env:CARGO_ENCODED_RUSTFLAGS = "--remap-path-prefix=$env:USERPROFILE\.cargo=cargo"
+          npm run tauri -- build --no-bundle -- --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $exe = "src-tauri/target/release/arcadia.exe"
+          $text = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($exe))
+          if ($text.Contains('C:\Users\')) { throw "O executável tem um caminho de pasta de usuário." }
+          (Get-Item $exe).VersionInfo | Format-List ProductName, ProductVersion
+
+      # O app é assinado antes de entrar no instalador.
+      - name: Enviar o app para assinar
+        id: app
+        if: env.SIGN == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-app
+          path: src-tauri/target/release/arcadia.exe
+      - name: Assinar o app
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: arcadia
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: app
+          github-artifact-id: ${{ steps.app.outputs.artifact-id }}
+          parameters: |
+            version: "${{ steps.version.outputs.version }}"
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: src-tauri/target/release
+
+      # Sem --no-binary-patching o Tauri alteraria o executável já assinado. A marca que
+      # ele gravaria só serve ao atualizador, que a Arcádia não usa.
+      - name: Montar o instalador
+        shell: pwsh
+        run: |
+          npm run tauri -- bundle --no-binary-patching
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory out | Out-Null
+          # O link de download do site depende deste nome.
+          Copy-Item "src-tauri/target/release/bundle/nsis/*-setup.exe" out/Arcadia-setup.exe
+          (Get-Item out/Arcadia-setup.exe).VersionInfo | Format-List ProductName, ProductVersion
+
+      - name: Enviar o instalador para assinar
+        id: setup
+        if: env.SIGN == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-installer
+          path: out/Arcadia-setup.exe
+      - name: Assinar o instalador
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: arcadia
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.setup.outputs.artifact-id }}
+          parameters: |
+            version: "${{ steps.version.outputs.version }}"
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: out
+
+      - name: SHA-256
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash out/Arcadia-setup.exe -Algorithm SHA256).Hash.ToLower()
+          "``$hash``  Arcadia-setup.exe" | Out-File $env:GITHUB_STEP_SUMMARY -Append
+          Write-Host $hash
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Arcadia-setup
+          path: out/Arcadia-setup.exe
+          if-no-files-found: error
