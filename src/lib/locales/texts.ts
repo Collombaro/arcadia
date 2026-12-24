@@ -1,6 +1,13 @@
 // Cada linha: português (a chave), inglês e espanhol.
 export const TEXTS: [string, string, string][] = [
   // Interface
+  ["Baixando a versão {version}. A Arcádia fecha e abre de novo sozinha.", "Downloading version {version}. Arcádia will close and reopen by itself.", "Descargando la versión {version}. Arcádia se cerrará y se abrirá sola."],
+  ["A versão {version} da Arcádia saiu.", "Arcádia {version} is out.", "Ya salió Arcádia {version}."],
+  ["Atualizar agora", "Update now", "Actualizar ahora"],
+  ["O que mudou", "What changed", "Qué cambió"],
+  ["Depois", "Later", "Más tarde"],
+  ["Atualização", "Updates", "Actualizaciones"],
+  ["Procurar uma versão nova ao abrir a Arcádia", "Look for a new version when Arcádia opens", "Buscar una versión nueva al abrir Arcádia"],
   ["Conquistas", "Achievements", "Logros"],
   ["Atualizando", "Updating", "Actualizando"],
   ["Atualizar", "Update", "Actualizar"],
@@ -693,6 +700,9 @@ export const TEXTS: [string, string, string][] = [
 
 // Frases que o motor do app manda prontas (src-tauri/src).
 export const ENGINE: [string, string, string][] = [
+  ["Não foi possível atualizar a Arcádia. Confira a internet e tente de novo.", "Couldn't update Arcádia. Check your connection and try again.", "No se pudo actualizar Arcádia. Comprueba la conexión e inténtalo de nuevo."],
+  ["Feche o jogo antes de atualizar a Arcádia.", "Close the game before updating Arcádia.", "Cierra el juego antes de actualizar Arcádia."],
+  ["Espere o download terminar, ou pause, antes de atualizar a Arcádia.", "Wait for the download to finish, or pause it, before updating Arcádia.", "Espera a que termine la descarga, o ponla en pausa, antes de actualizar Arcádia."],
   ["não achei saves deste jogo neste PC", "couldn't find saves for this game on this PC", "no encontré partidas de este juego en este PC"],
   ["os saves ocupam {mb} MB, demais para a cópia automática", "the saves take {mb} MB, too large for automatic backup", "las partidas ocupan {mb} MB, demasiado para la copia automática"],
   ["Saves guardados.", "Saves backed up.", "Partidas guardadas."],

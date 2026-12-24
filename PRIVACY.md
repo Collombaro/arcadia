@@ -11,6 +11,7 @@ Arcádia has no accounts of its own, no ads and no telemetry. Your library, play
 | The stores you connect (such as Steam, GOG, Epic, Amazon Games, itch.io) | Your sign-in and the requests for your library, achievements and downloads | After you connect the store |
 | The Arcádia server, which asks [IGDB](https://www.igdb.com) | Game titles and store IDs, to get genres, covers and game length | When the library is updated. With your own Twitch key, the app asks IGDB directly |
 | Store image servers and IGDB | The address of each cover or picture | When the app shows it for the first time |
+| [GitHub](https://github.com/Collombaro/arcadia/releases) | A request for the latest Arcádia version and, if you choose to update, the installer download | When the app opens. You can turn it off in **Settings** |
 | [GitHub](https://github.com/mtkennerly/ludusavi-manifest) | A download of the public list of save locations | When you use the save features |
 | [PCGamingWiki](https://www.pcgamingwiki.com) | The game you are comparing | When you compare copies of a game |
 | The Arcádia server, which emails the maintainer | What you write in **Report a problem**, the contact if you fill it in, the app and Windows versions and the latest errors, with your user folder hidden | Only when you send a report. The screen shows everything before |
