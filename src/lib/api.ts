@@ -589,7 +589,7 @@ export const api = {
     invoke<void>("rename_manual_game", { copy, title }),
   removeManualGame: (copy: number) => invoke<void>("remove_manual_game", { copy }),
   appInfo: () => invoke<AppInfo>("app_info"),
-  checkUpdate: () => invoke<{ version: string } | null>("check_update"),
+  checkUpdate: () => invoke<{ version: string; local: boolean } | null>("check_update"),
   installUpdate: () => invoke<void>("install_update"),
   openReleaseNotes: () => invoke<void>("open_release_notes"),
   librarySummary: () => invoke<LibrarySummary>("library_summary"),

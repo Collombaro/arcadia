@@ -9,6 +9,8 @@ export const TEXTS: [string, string, string][] = [
   ["Atualização", "Updates", "Actualizaciones"],
   ["Procurar uma versão nova ao abrir a Arcádia", "Look for a new version when Arcádia opens", "Buscar una versión nueva al abrir Arcádia"],
   ["Conquistas", "Achievements", "Logros"],
+  ["Há uma build de teste nova ({version}).", "There is a new test build ({version}).", "Hay una build de prueba nueva ({version})."],
+  ["Instalando a build de teste. A Arcádia fecha e abre de novo sozinha.", "Installing the test build. Arcádia closes and opens again by itself.", "Instalando la build de prueba. Arcádia se cierra y vuelve a abrirse sola."],
   ["Mostrar no meu status o jogo aberto pela Arcádia", "Show the game opened from Arcádia in my status", "Mostrar en mi estado el juego abierto desde Arcádia"],
   ["Quem vê o seu perfil vê o nome do jogo e há quanto tempo ele está aberto. O Discord precisa estar aberto neste PC.", "People who see your profile see the game's name and how long it has been open. Discord must be running on this PC.", "Quien ve tu perfil ve el nombre del juego y cuánto tiempo lleva abierto. Discord debe estar abierto en este PC."],
   ["Oficina Steam", "Steam Workshop", "Steam Workshop"],
@@ -719,6 +721,7 @@ export const TEXTS: [string, string, string][] = [
 
 // Frases que o motor do app manda prontas (src-tauri/src).
 export const ENGINE: [string, string, string][] = [
+  ["A build de teste está incompleta ou estragada. Peça para copiar de novo.", "The test build is incomplete or damaged. Ask for it to be copied again.", "La build de prueba está incompleta o dañada. Pide que la copien de nuevo."],
   ["Esse arquivo é grande demais.", "That file is too large.", "Ese archivo es demasiado grande."],
   ["Não consegui ler as coleções da Steam.", "Couldn't read the Steam collections.", "No pude leer las colecciones de Steam."],
   ["Não achei as coleções da Steam neste PC. Abra a Steam, entre na sua conta e tente de novo.", "Couldn't find the Steam collections on this PC. Open Steam, sign in and try again.", "No encontré las colecciones de Steam en este PC. Abre Steam, inicia sesión e inténtalo de nuevo."],
@@ -729,6 +732,7 @@ export const ENGINE: [string, string, string][] = [
   ["A Arcádia está sendo atualizada.", "Arcádia is being updated.", "Arcádia se está actualizando."],
   ["Não foi possível atualizar a Arcádia. Confira a internet e tente de novo.", "Couldn't update Arcádia. Check your connection and try again.", "No se pudo actualizar Arcádia. Comprueba la conexión e inténtalo de nuevo."],
   ["Feche o jogo e espere a cópia dos saves antes de atualizar a Arcádia.", "Close the game and wait for the saves to be backed up before updating Arcádia.", "Cierra el juego y espera a que se copien las partidas antes de actualizar Arcádia."],
+  ["A build de teste está incompleta ou estragada. Peça para copiar de novo.", "The test build is incomplete or damaged. Ask for it to be copied again.", "La build de prueba está incompleta o dañada. Pide que la copien de nuevo."],
   ["Espere o download terminar, ou pause, antes de atualizar a Arcádia.", "Wait for the download to finish, or pause it, before updating Arcádia.", "Espera a que termine la descarga, o ponla en pausa, antes de actualizar Arcádia."],
   ["não achei saves deste jogo neste PC", "couldn't find saves for this game on this PC", "no encontré partidas de este juego en este PC"],
   ["os saves ocupam {mb} MB, demais para a cópia automática", "the saves take {mb} MB, too large for automatic backup", "las partidas ocupan {mb} MB, demasiado para la copia automática"],
