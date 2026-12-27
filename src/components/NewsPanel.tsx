@@ -28,6 +28,14 @@ export function NewsPanel({ group, lastPlayedAt, onClose }: Props) {
       {data && !data.items.length && <p className="text-soft">{t("A Steam não tem novidades deste jogo.")}</p>}
       {data && data.items.length > 0 && (
         <>
+          {/* Antes da lista: de quem são os anúncios muda o sentido deles. */}
+          {data.matched ? (
+            <p className="my-2 max-w-3xl border border-ink px-4 py-3 font-medium">
+              {t("Estes anúncios são da versão da Steam, “{matched}”. Correções e novidades podem não valer para a sua cópia.", { matched: data.matched })}
+            </p>
+          ) : (
+            <p className="pb-2 text-sm text-soft">{t("Anúncios do jogo na Steam, no idioma em que foram escritos.")}</p>
+          )}
           <ul className="max-w-3xl">
             {data.items.map((item) => {
               const date = new Date(item.date * 1000);
@@ -50,11 +58,6 @@ export function NewsPanel({ group, lastPlayedAt, onClose }: Props) {
               );
             })}
           </ul>
-          <p className="pt-1 text-sm text-soft">
-            {data.matched
-              ? t("Anúncios do jogo “{matched}” na Steam, no idioma em que foram escritos.", { matched: data.matched })
-              : t("Anúncios do jogo na Steam, no idioma em que foram escritos.")}
-          </p>
         </>
       )}
     </section>
