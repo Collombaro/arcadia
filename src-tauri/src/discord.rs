@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 /// O número público do aplicativo da Arcádia no portal do Discord. Vazio, nada é
 /// enviado.
-const APP_ID: &str = "";
+const APP_ID: &str = "1586816595550798006";
 const HANDSHAKE: u32 = 0;
 const FRAME: u32 = 1;
 /// Uma resposta do Discord maior que isso não é lida.
