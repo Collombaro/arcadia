@@ -18,6 +18,7 @@ The pictures use a made-up library. See more on the [Arcádia website](https://a
 - Keeps your saves before uninstalling and moves a save from one store to another.
 - Brings collections, favorites and hidden games over from other library apps.
 - Shows what the makers of an installed game have announced on Steam.
+- If you turn it on, shows the open game on Discord.
 - Lists the mods already installed in a game.
 - Keeps DRM-free installers and your unused keys, tells you what left your library and tracks spending.
 

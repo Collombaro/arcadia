@@ -208,6 +208,20 @@ export function SettingsPage({ settings, onChange, error, onReport }: Props) {
 
       <ImportSection />
 
+      <Section title="Discord">
+        <label className="flex items-center gap-3 pb-2">
+          <input
+            type="checkbox"
+            checked={settings.discordStatus}
+            onChange={(e) => onChange({ ...settings, discordStatus: e.target.checked })}
+          />
+          {t("Mostrar no meu status o jogo aberto pela Arcádia")}
+        </label>
+        <p className="text-sm text-soft">
+          {t("Quem vê o seu perfil vê o nome do jogo e há quanto tempo ele está aberto. O Discord precisa estar aberto neste PC.")}
+        </p>
+      </Section>
+
       <Section title={t("Atualização")}>
         <label className="flex items-center gap-3 pb-2">
           <input

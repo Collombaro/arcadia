@@ -44,7 +44,7 @@ export default function App() {
   const summary = useQuery(api.librarySummary);
   const [revision, setRevision] = useState(0);
   const [attention, setAttention] = useState({ removed: 0, keys: 0 });
-  const [settings, setSettings] = useState<Settings>({ cardSize: "medium", theme: "grafite", layout: "palco", noScreenshots: false, noBackups: false, noUpdateCheck: false, currency: "" });
+  const [settings, setSettings] = useState<Settings>({ cardSize: "medium", theme: "grafite", layout: "palco", noScreenshots: false, noBackups: false, noUpdateCheck: false, currency: "", discordStatus: false });
   const [settingsError, setSettingsError] = useState<string>();
   /** O jogo que outra tela pediu para abrir. */
   const [opened, setOpened] = useState<{ id: number }>();
