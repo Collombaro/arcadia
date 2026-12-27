@@ -17,6 +17,7 @@ mod install;
 mod installs;
 mod lang;
 mod library;
+mod local_build;
 mod login;
 mod logs;
 mod memory;

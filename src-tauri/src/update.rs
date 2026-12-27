@@ -11,7 +11,7 @@ use tokio::sync::{RwLock, RwLockReadGuard};
 
 use crate::db::Database;
 use crate::error::{Error, Result};
-use crate::{demo, offline, play, tools};
+use crate::{demo, local_build, offline, play, tools};
 
 /// O que não pode ser cortado no meio segura a leitura; instalar pede a escrita.
 static GATE: RwLock<()> = RwLock::const_new(());
@@ -30,6 +30,8 @@ pub fn work() -> Result<RwLockReadGuard<'static, ()>> {
 #[derive(Serialize)]
 pub struct Available {
     version: String,
+    /// Build da Arcádia Teste, copiada para o PC.
+    local: bool,
 }
 
 /// Só a versão publicada se atualiza. A Arcádia Dev, a Teste, o exemplo e as
@@ -63,10 +65,35 @@ fn failed(e: tauri_plugin_updater::Error) -> Error {
     )
 }
 
+/// Só a Arcádia Teste olha a pasta de builds.
+const TEST_BUILDS: bool = cfg!(feature = "clean");
+const COMMIT: &str = env!("ARCADIA_COMMIT");
+
 pub async fn check(app: &AppHandle) -> Result<Option<Available>> {
+    if TEST_BUILDS {
+        let found = local_build::waiting(&local_build::folder(app)?, COMMIT);
+        return Ok(found.map(|build| Available {
+            version: build.build,
+            local: true,
+        }));
+    }
     Ok(find(app).await?.map(|update| Available {
         version: update.version,
+        local: false,
     }))
+}
+
+fn install_local(app: &AppHandle) -> Result<()> {
+    let folder = local_build::folder(app)?;
+    let Some(build) = local_build::waiting(&folder, COMMIT) else {
+        return Ok(());
+    };
+    let _gate = GATE.try_write().map_err(|_| working())?;
+    idle(app)?;
+    local_build::start(&folder, &build)?;
+    tools::stop_all();
+    app.exit(0);
+    Ok(())
 }
 
 fn working() -> Error {
@@ -105,6 +132,9 @@ pub async fn install(app: &AppHandle) -> Result<()> {
     idle(app)?;
     if GATE.try_write().is_err() {
         return Err(working());
+    }
+    if TEST_BUILDS {
+        return install_local(app);
     }
     let Some(mut update) = find(app).await? else {
         return Ok(());
