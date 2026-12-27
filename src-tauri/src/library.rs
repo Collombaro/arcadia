@@ -323,12 +323,16 @@ const VERSIONS_OF: &str = "
                UNION ALL
                SELECT c.last_played_at FROM copies c WHERE c.game_id = g.id AND {here})
            ) AS last_played_at,
-           (SELECT coalesce(sum(unixepoch(p.ended_at) - unixepoch(p.started_at)), 0) / 60
-              FROM play_sessions p JOIN copies c ON c.id = p.copy_id
-             WHERE c.game_id = g.id AND {here}
-               AND (c.store <> 'steam' OR c.imported_minutes = 0))
-           + (SELECT coalesce(sum(c.imported_minutes + c.outside_minutes), 0)
-                FROM copies c WHERE c.game_id = g.id AND {here}) AS played_minutes,
+           (SELECT coalesce(sum(max(
+                   c.imported_minutes + iif(c.store <> 'steam' OR c.imported_minutes = 0,
+                       (SELECT coalesce(sum(unixepoch(p.ended_at) - unixepoch(p.started_at)), 0) / 60
+                          FROM play_sessions p WHERE p.copy_id = c.id), 0),
+                   iif(c.outside_minutes = 0, 0, c.outside_minutes
+                       + iif(c.store <> 'steam' OR c.imported_minutes = 0,
+                           (SELECT coalesce(sum(unixepoch(p.ended_at) - unixepoch(p.started_at)), 0) / 60
+                              FROM play_sessions p
+                             WHERE p.copy_id = c.id AND p.started_at >= c.outside_at), 0)))), 0)
+              FROM copies c WHERE c.game_id = g.id AND {here}) AS played_minutes,
            (SELECT coalesce(max(c.installed), 0) FROM copies c
              WHERE c.game_id = g.id AND {here}) AS installed,
            (SELECT max(c.installed_at) FROM copies c
@@ -338,13 +342,16 @@ const VERSIONS_OF: &str = "
              WHERE c.game_id = g.id AND c.family_copies = 0) AS stores
       FROM games g";
 
-/// Os minutos jogados de uma versão, somando as cópias dela.
-pub fn version_minutes(conn: &Connection, game: i64) -> Result<i64> {
+/// Os minutos jogados de uma versão, por cópia: o número dela, a loja e quanto.
+pub fn copy_minutes(conn: &Connection, game: i64) -> Result<Vec<(i64, String, i64)>> {
+    let one_copy = VERSIONS_OF.replace("{here}", "c.id = o.id");
     let sql = format!(
-        "SELECT played_minutes FROM ({} WHERE g.id = ?1)",
-        versions_everywhere()
+        "SELECT o.id, o.store, (SELECT played_minutes FROM ({one_copy} WHERE g.id = o.game_id))
+           FROM copies o WHERE o.game_id = ?1 ORDER BY o.id"
     );
-    Ok(conn.query_row(&sql, [game], |row| row.get(0))?)
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map([game], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
 /// Todas as cópias contam.

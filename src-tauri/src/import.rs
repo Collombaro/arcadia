@@ -34,9 +34,9 @@ struct Entry {
     favorite: bool,
     hidden: bool,
     collections: Vec<String>,
-    /// Total jogado.
-    minutes: i64,
-    note: Option<String>,
+    /// Total jogado, com a loja em que foi, quando o programa diz.
+    minutes: Vec<(Option<Store>, i64)>,
+    notes: Vec<String>,
 }
 
 #[derive(Debug, Default, PartialEq, Serialize)]
@@ -59,8 +59,8 @@ impl Entry {
         self.favorite
             || self.hidden
             || !self.collections.is_empty()
-            || self.minutes > 0
-            || self.note.is_some()
+            || !self.minutes.is_empty()
+            || !self.notes.is_empty()
     }
 }
 
@@ -110,8 +110,8 @@ fn apply(conn: &mut Connection, entries: Vec<Entry>) -> Result<Summary> {
         merged.favorite |= entry.favorite;
         merged.hidden |= entry.hidden;
         merged.collections.extend(entry.collections);
-        merged.minutes += entry.minutes;
-        merged.note = merged.note.take().or(entry.note);
+        merged.minutes.extend(entry.minutes);
+        merged.notes.extend(entry.notes);
     }
     for (game, entry) in games {
         summary.found += 1;
@@ -139,10 +139,10 @@ fn apply(conn: &mut Connection, entries: Vec<Entry>) -> Result<Summary> {
                 names.insert(name.to_owned());
             }
         }
-        if let Some(note) = entry
-            .note
-            .as_deref()
-            .map(str::trim)
+        for note in entry
+            .notes
+            .iter()
+            .map(|n| n.trim())
             .filter(|n| !n.is_empty())
         {
             summary.notes += tx.execute(
@@ -151,34 +151,51 @@ fn apply(conn: &mut Connection, entries: Vec<Entry>) -> Result<Summary> {
                 (game, note),
             )?;
         }
-        if entry.minutes > 0 {
-            summary.hours += usize::from(add_minutes(&tx, game, entry.minutes)?);
-        }
+        summary.hours += usize::from(add_minutes(&tx, game, &entry.minutes)?);
     }
     summary.collections = names.len();
     tx.commit()?;
     Ok(summary)
 }
 
-/// Guarda só o que passa do que a Arcádia já conta, numa das cópias do jogo.
-fn add_minutes(conn: &Connection, game: i64, total: i64) -> Result<bool> {
-    let had: i64 = conn.query_row(
-        "SELECT coalesce(sum(outside_minutes), 0) FROM copies WHERE game_id = ?1",
-        [game],
-        |row| row.get(0),
-    )?;
-    // Sem o que já veio de fora, para uma segunda importação dar o mesmo resultado.
-    let counted = library::version_minutes(conn, game)? - had;
-    let outside = (total - counted).max(0);
-    if outside <= had {
-        return Ok(false);
+/// Guarda o total que o outro programa conta, na cópia da loja em que foi jogado.
+/// Sem cópia daquela loja, o total vale para o jogo, descontado o que as outras
+/// cópias já contam. Só quando passa do que a Arcádia mostra.
+fn add_minutes(conn: &Connection, game: i64, times: &[(Option<Store>, i64)]) -> Result<bool> {
+    let copies = library::copy_minutes(conn, game)?;
+    let mut by_copy: HashMap<i64, i64> = HashMap::new();
+    let mut loose = 0;
+    for (store, minutes) in times {
+        match copies
+            .iter()
+            .find(|(_, s, _)| store.is_some_and(|store| store.as_str() == s))
+        {
+            Some((copy, ..)) => *by_copy.entry(*copy).or_default() += minutes,
+            None => loose += minutes,
+        }
     }
-    conn.execute(
-        "UPDATE copies SET outside_minutes = iif(id = (SELECT min(id) FROM copies
-             WHERE game_id = ?1), ?2, 0) WHERE game_id = ?1",
-        (game, outside),
-    )?;
-    Ok(true)
+    if loose > 0
+        && let Some((first, ..)) = copies.first()
+    {
+        let others: i64 = copies
+            .iter()
+            .filter(|(copy, ..)| copy != first)
+            .map(|(.., minutes)| minutes)
+            .sum();
+        *by_copy.entry(*first).or_default() += (loose - others).max(0);
+    }
+    let mut gained = false;
+    for (copy, _, had) in copies {
+        let total = by_copy.get(&copy).copied().unwrap_or(0);
+        if total > had {
+            gained |= conn.execute(
+                "UPDATE copies SET outside_minutes = ?2, outside_at = datetime('now')
+                  WHERE id = ?1",
+                (copy, total),
+            )? > 0;
+        }
+    }
+    Ok(gained)
 }
 
 fn read(path: &Path) -> Result<String> {
@@ -279,8 +296,11 @@ fn read_galaxy(path: &Path) -> Result<Vec<Entry>> {
     each(
         "SELECT releaseKey, minutesInGame FROM GameTimes",
         &|e, v| {
-            if let Sql::Integer(minutes) = v {
-                e.minutes = e.minutes.max(minutes);
+            if let Sql::Integer(minutes) = v
+                && minutes > 0
+            {
+                let store = e.id.as_ref().map(|(store, _)| *store);
+                e.minutes = vec![(store, minutes)];
             }
         },
     )?;
@@ -329,6 +349,21 @@ fn csv(text: &str) -> Vec<Vec<String>> {
     rows
 }
 
+/// A loja pelo nome que o Playnite dá à origem.
+fn store_named(source: &str) -> Option<Store> {
+    let source = source.to_lowercase();
+    [
+        ("steam", Store::Steam),
+        ("gog", Store::Gog),
+        ("epic", Store::Epic),
+        ("amazon", Store::Amazon),
+        ("itch", Store::Itch),
+    ]
+    .into_iter()
+    .find(|(name, _)| source.starts_with(name))
+    .map(|(_, store)| store)
+}
+
 /// O CSV da extensão Library Exporter Advanced, do Playnite. Os nomes das colunas
 /// vêm no idioma do Playnite; o tempo de jogo, em segundos.
 fn read_playnite(text: &str) -> Result<Vec<Entry>> {
@@ -355,6 +390,7 @@ fn read_playnite(text: &str) -> Result<Vec<Entry>> {
     let categories = column(&["categories", "categorias"]);
     let notes = column(&["notes", "notas"]);
     let time = column(&["time played", "tempo de jogo", "tiempo jugado"]);
+    let source = column(&["sources", "source", "fontes", "fuentes"]);
     Ok(rows
         .map(|row| {
             let cell = |index: Option<usize>| {
@@ -374,8 +410,12 @@ fn read_playnite(text: &str) -> Result<Vec<Entry>> {
                 }),
                 minutes: cell(time)
                     .and_then(|v| v.parse::<i64>().ok())
-                    .map_or(0, |seconds| seconds / 60),
-                note: cell(notes).map(str::to_owned),
+                    .map(|seconds| seconds / 60)
+                    .filter(|minutes| *minutes > 0)
+                    .map(|minutes| (cell(source).and_then(store_named), minutes))
+                    .into_iter()
+                    .collect(),
+                notes: cell(notes).map(str::to_owned).into_iter().collect(),
             }
         })
         .collect())
@@ -505,7 +545,7 @@ mod tests {
                 title: Some("Hades".into()),
                 hidden: true,
                 collections: vec!["Roguelike".into()],
-                minutes: 90,
+                minutes: vec![(Some(Store::Gog), 90)],
                 ..Entry::default()
             }]
         );
@@ -521,12 +561,49 @@ mod tests {
                 title: Some("Celeste".into()),
                 favorite: true,
                 collections: vec!["Curtos".into(), "Plataforma".into()],
-                minutes: 120,
-                note: Some("Falta o \"B-side\",\nno fim".into()),
+                minutes: vec![(None, 120)],
+                notes: vec!["Falta o \"B-side\",\nno fim".into()],
                 ..Entry::default()
             }]
         );
         assert!(read_playnite("a,b\n1,2").is_err());
+    }
+
+    fn minutes(conn: &Connection, game: i64) -> i64 {
+        let copies = library::copy_minutes(conn, game).unwrap();
+        copies.iter().map(|(.., minutes)| minutes).sum()
+    }
+
+    #[test]
+    fn hours_of_another_store_add_to_the_game() {
+        let (_dir, db) = library();
+        let mut conn = db.lock();
+        conn.execute_batch(
+            "INSERT INTO copies (id, game_id, account_id, store, store_game_id)
+                 VALUES (3, 1, 2, 'gog', '88');",
+        )
+        .unwrap();
+        let entry = Entry {
+            id: Some((Store::Gog, "88".into())),
+            minutes: vec![(Some(Store::Gog), 60)],
+            notes: vec!["Um".into()],
+            ..Entry::default()
+        };
+        let other = Entry {
+            title: Some("Celeste".into()),
+            notes: vec!["Dois".into()],
+            ..Entry::default()
+        };
+        let summary = apply(&mut conn, vec![entry, other]).unwrap();
+        assert_eq!((summary.notes, summary.hours), (2, 1));
+        assert_eq!(minutes(&conn, 1), 160);
+        // O que se joga depois soma.
+        conn.execute_batch(
+            "INSERT INTO play_sessions (copy_id, started_at, ended_at)
+                 VALUES (3, '2999-01-01 10:00:00', '2999-01-01 10:30:00');",
+        )
+        .unwrap();
+        assert_eq!(minutes(&conn, 1), 190);
     }
 
     #[test]
@@ -539,13 +616,13 @@ mod tests {
                     title: Some("Céleste".into()),
                     favorite: true,
                     collections: vec!["Curtos".into()],
-                    minutes: 160,
-                    note: Some("Capítulo 7".into()),
+                    minutes: vec![(None, 160)],
+                    notes: vec!["Capítulo 7".into()],
                     ..Entry::default()
                 },
                 Entry {
                     id: Some((Store::Gog, "77".into())),
-                    minutes: 30,
+                    minutes: vec![(Some(Store::Gog), 30)],
                     hidden: true,
                     ..Entry::default()
                 },
@@ -574,7 +651,11 @@ mod tests {
             (again.favorites, again.hidden, again.notes, again.hours),
             (0, 0, 0, 0)
         );
-        assert_eq!(library::version_minutes(&conn, 1).unwrap(), 160);
-        assert_eq!(library::version_minutes(&conn, 2).unwrap(), 30);
+        assert_eq!(minutes(&conn, 1), 160);
+        assert_eq!(minutes(&conn, 2), 30);
+        // Quando a loja alcança o que veio de fora, nada é somado duas vezes.
+        conn.execute_batch("UPDATE copies SET imported_minutes = 160 WHERE id = 1")
+            .unwrap();
+        assert_eq!(minutes(&conn, 1), 160);
     }
 }

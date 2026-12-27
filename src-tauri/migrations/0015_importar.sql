@@ -6,6 +6,8 @@ CREATE TABLE collections (
     PRIMARY KEY (game_id, name)
 ) WITHOUT ROWID;
 
--- Horas que outro programa contou e nem a loja nem a Arcádia têm. A sincronização
--- não mexe nesta coluna.
+-- O total que outro programa contava para a cópia, e quando foi trazido. Vale o maior
+-- entre ele, somado ao que se jogou depois, e o que a loja e a Arcádia contam. A
+-- sincronização não mexe nestas colunas.
 ALTER TABLE copies ADD COLUMN outside_minutes INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE copies ADD COLUMN outside_at TEXT;
