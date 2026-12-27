@@ -11,6 +11,7 @@ mod error;
 mod extras;
 mod fuzzy;
 mod grouping;
+mod import;
 mod install;
 mod installs;
 mod lang;
@@ -194,6 +195,7 @@ pub fn run() {
             commands::open_steam_downloads,
             commands::uninstall,
             commands::import_folder,
+            commands::import_library,
             commands::download_rules,
             commands::save_download_rules,
             commands::install_dirs,

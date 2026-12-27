@@ -55,6 +55,14 @@ export function VitrineFilters({ filters, facets, total, onChange, onClear, onCl
       current: filters.genre === null ? 0 : genres.indexOf(filters.genre) + 1,
     },
     {
+      label: t("Coleção"),
+      options: [
+        { label: t("Todos"), change: { collection: null } },
+        ...facets.collections.map((collection) => ({ label: collection, change: { collection } })),
+      ],
+      current: filters.collection === null ? 0 : facets.collections.indexOf(filters.collection) + 1,
+    },
+    {
       label: t("Tempo para zerar"),
       options: [
         { label: t("Todos"), change: { length: null } },

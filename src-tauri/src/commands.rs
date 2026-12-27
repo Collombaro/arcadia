@@ -15,6 +15,7 @@ use crate::db::{self, Database};
 use crate::error::{Problem, Result};
 use crate::extras;
 use crate::grouping;
+use crate::import;
 use crate::install;
 use crate::library::{
     self, Candidate, Dlc, Duplicate, Facets, Game, GameFilter, GamePage, LibrarySummary, Owned,
@@ -581,6 +582,32 @@ pub async fn uninstall(app: AppHandle, copy: i64) -> Result<Option<i64>> {
 #[tauri::command]
 pub async fn import_folder(app: AppHandle, copy: i64, path: String) -> Result<String> {
     install::import(&app, copy, &path).await
+}
+
+/// Traz coleções, favoritos e ocultos de outro programa. O do Playnite é um
+/// arquivo que a pessoa escolhe: `None` se ela desistir.
+#[tauri::command(async)]
+pub fn import_library(app: AppHandle, source: import::Source) -> Result<Option<import::Summary>> {
+    let file = if source == import::Source::Playnite {
+        let dialog = app
+            .dialog()
+            .file()
+            .set_title(crate::lang::pick(
+                "Escolha o arquivo exportado do Playnite",
+                "Choose the file exported from Playnite",
+                "Elige el archivo exportado de Playnite",
+            ))
+            .add_filter("CSV", &["csv"]);
+        let Some(file) = dialog.blocking_pick_file() else {
+            return Ok(None);
+        };
+        file.into_path().ok()
+    } else {
+        None
+    };
+    let summary = import::run(&mut app.state::<Database>().lock(), source, file.as_deref())?;
+    sync::announce(&app);
+    Ok(Some(summary))
 }
 
 /// Deixa a pessoa escolher uma pasta. `None` se ela desistir.

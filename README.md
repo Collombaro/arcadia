@@ -16,6 +16,7 @@ The pictures use a made-up library. See more on the [Arcádia website](https://a
 - Launches games, tracks playtime and asks where you left off.
 - Installs, updates, verifies and uninstalls, with a download queue and a download schedule.
 - Keeps your saves before uninstalling and moves a save from one store to another.
+- Brings collections, favorites and hidden games over from other library apps.
 - Keeps DRM-free installers and your unused keys, tells you what left your library and tracks spending.
 
 What each store supports varies. The notes of each release say what is new, what the limits are and what has not been tested yet.
