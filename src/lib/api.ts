@@ -208,6 +208,17 @@ export interface News {
   matched: string | null;
 }
 
+export type ModSource = "workshop" | "vortex" | "curseforge";
+
+export interface Mod {
+  name: string;
+  source: ModSource;
+  /** O número do item na Oficina Steam. */
+  workshop: string | null;
+  /** A instância do CurseForge. */
+  instance: string | null;
+}
+
 export interface Memory {
   shot: string | null;
   notes: { id: number; at: string; note: string }[];
@@ -533,6 +544,8 @@ export const api = {
   randomGame: (filter: GameFilter, except: number | null) =>
     invoke<Game | null>("random_game", { filter, except }),
   recap: (period: Period, back: number) => invoke<Recap>("recap", { period, back }),
+  mods: (id: number) => invoke<Mod[]>("mods", { id }),
+  openWorkshop: (item: string) => invoke<void>("open_workshop", { item: Number(item) }),
   news: (id: number) => invoke<News>("news", { id }),
   openNews: (url: string) => invoke<void>("open_news", { url }),
   requirements: (id: number, store: Store | null) =>

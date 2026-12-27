@@ -23,6 +23,7 @@ use crate::library::{
 use crate::login;
 use crate::logs;
 use crate::metadata::{self, MetadataState};
+use crate::mods;
 use crate::news;
 use crate::offline;
 use crate::play;
@@ -155,6 +156,18 @@ pub async fn requirements(
     store: Option<Store>,
 ) -> Result<requirements::Report> {
     requirements::check(&app, id, store).await
+}
+
+#[tauri::command]
+pub async fn mods(app: AppHandle, id: i64) -> Result<Vec<mods::Mod>> {
+    mods::of_game(&app, id).await
+}
+
+/// Abre a página de um item da Oficina.
+#[tauri::command]
+pub fn open_workshop(app: AppHandle, item: u64) -> Result<()> {
+    let page = format!("https://steamcommunity.com/sharedfiles/filedetails/?id={item}");
+    Ok(app.opener().open_url(page, None::<&str>)?)
 }
 
 #[tauri::command]
