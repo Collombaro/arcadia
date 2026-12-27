@@ -13,6 +13,7 @@ A Arcádia não tem contas próprias, anúncios nem telemetria. Sua biblioteca, 
 | Servidores de imagens das lojas e do IGDB | O endereço de cada capa ou imagem | Quando o app a mostra pela primeira vez |
 | [GitHub](https://github.com/Collombaro/arcadia/releases) | Um pedido pela última versão da Arcádia e, se você mandar atualizar, o download do instalador | Ao abrir o app. Dá para desligar em **Configurações** |
 | [GitHub](https://github.com/mtkennerly/ludusavi-manifest) | Um download da lista pública de onde ficam os saves | Quando você usa os recursos de save |
+| A Steam | O número do jogo na Steam ou, para um jogo de outra loja, o nome dele | Quando você abre **O que mudou** ou os requisitos de um jogo |
 | [PCGamingWiki](https://www.pcgamingwiki.com) | O jogo que você está comparando | Quando você compara as cópias de um jogo |
 | O servidor da Arcádia, que manda um e-mail ao mantenedor | O que você escrever em **Relatar um problema**, o contato se você preencher, as versões do app e do Windows e os últimos erros, sem a sua pasta de usuário | Só quando você envia um relato. A tela mostra tudo antes |
 

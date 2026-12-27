@@ -15,7 +15,7 @@ use crate::library::{Store, normalize_title};
 use crate::stores::HTTP;
 
 const DETAILS: &str = "https://store.steampowered.com/api/appdetails";
-const SEARCH: &str = "https://store.steampowered.com/api/storesearch/";
+pub(crate) const SEARCH: &str = "https://store.steampowered.com/api/storesearch/";
 const GOG: &str = "https://api.gog.com/v2/games";
 const CACHE: &str = "requisitos";
 const GIB: f64 = (1u64 << 30) as f64;
@@ -125,7 +125,7 @@ pub fn hardware() -> Hardware {
 }
 
 /// Texto sem as marcas do HTML. `<br>` e fim de item viram quebra de linha.
-fn plain(html: &str) -> String {
+pub(crate) fn plain(html: &str) -> String {
     let mut text = String::new();
     let mut rest = html;
     while let Some(start) = rest.find('<') {
@@ -381,7 +381,7 @@ fn read_gog(response: &serde_json::Value) -> Page {
 }
 
 /// Entre os resultados da busca da loja, o jogo de mesmo nome.
-fn pick(response: &serde_json::Value, title: &str) -> Option<(String, String)> {
+pub(crate) fn pick(response: &serde_json::Value, title: &str) -> Option<(String, String)> {
     let wanted = editions::parse(title).base;
     response
         .get("items")?
@@ -392,7 +392,7 @@ fn pick(response: &serde_json::Value, title: &str) -> Option<(String, String)> {
         .map(|(id, name)| (id.to_string(), name.to_owned()))
 }
 
-async fn get(url: &str, query: &[(&str, &str)]) -> Result<serde_json::Value> {
+pub(crate) async fn get(url: &str, query: &[(&str, &str)]) -> Result<serde_json::Value> {
     Ok(HTTP
         .get(url)
         .query(query)
