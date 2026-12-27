@@ -13,6 +13,13 @@ export const TEXTS: [string, string, string][] = [
   ["Procurando mods", "Looking for mods", "Buscando mods"],
   ["Não achei mods deste jogo. A Arcádia vê os da Oficina Steam, os que o Vortex instalou e, no Minecraft, os do CurseForge.", "No mods found for this game. Arcádia sees Steam Workshop items, mods installed by Vortex and, for Minecraft, CurseForge ones.", "No encontré mods de este juego. Arcádia ve los de Steam Workshop, los que instaló Vortex y, en Minecraft, los de CurseForge."],
   ["Mostrar todos os {length}", "Show all {length}", "Mostrar los {length}"],
+  ["Coleção", "Collection", "Colección"],
+  ["Trazer de outro programa", "Bring from another app", "Traer de otro programa"],
+  ["Coleções, favoritos e ocultos, com horas e notas quando o programa tem. Nada do que você já marcou é desfeito.", "Collections, favorites and hidden games, with hours and notes when the app has them. Nothing you already marked is undone.", "Colecciones, favoritos y ocultos, con horas y notas cuando el programa las tiene. No se deshace nada de lo que ya marcaste."],
+  ["Trazendo", "Importing", "Importando"],
+  ["Para o Playnite, exporte a biblioteca em CSV com a extensão Library Exporter Advanced e escolha o arquivo.", "For Playnite, export the library to CSV with the Library Exporter Advanced extension and choose the file.", "Para Playnite, exporta la biblioteca a CSV con la extensión Library Exporter Advanced y elige el archivo."],
+  ["{found} jogos reconhecidos. Novos: {favorites} favoritos, {hidden} ocultos, {notes} notas e horas em {hours} jogos. Coleções: {collections}.", "{found} games recognized. New: {favorites} favorites, {hidden} hidden, {notes} notes and hours on {hours} games. Collections: {collections}.", "{found} juegos reconocidos. Nuevos: {favorites} favoritos, {hidden} ocultos, {notes} notas y horas en {hours} juegos. Colecciones: {collections}."],
+  ["Fora da sua biblioteca: {missing}.", "Not in your library: {missing}.", "Fuera de tu biblioteca: {missing}."],
   ["Consultando as novidades da Steam", "Checking Steam news", "Consultando las novedades de Steam"],
   ["A Steam não tem novidades deste jogo.", "Steam has no news for this game.", "Steam no tiene novedades de este juego."],
   ["depois da última vez que você jogou", "since you last played", "después de la última vez que jugaste"],
@@ -710,6 +717,12 @@ export const TEXTS: [string, string, string][] = [
 
 // Frases que o motor do app manda prontas (src-tauri/src).
 export const ENGINE: [string, string, string][] = [
+  ["Esse arquivo é grande demais.", "That file is too large.", "Ese archivo es demasiado grande."],
+  ["Não consegui ler as coleções da Steam.", "Couldn't read the Steam collections.", "No pude leer las colecciones de Steam."],
+  ["Não achei as coleções da Steam neste PC. Abra a Steam, entre na sua conta e tente de novo.", "Couldn't find the Steam collections on this PC. Open Steam, sign in and try again.", "No encontré las colecciones de Steam en este PC. Abre Steam, inicia sesión e inténtalo de nuevo."],
+  ["Não achei o GOG Galaxy neste PC.", "Couldn't find GOG Galaxy on this PC.", "No encontré GOG Galaxy en este PC."],
+  ["Escolha o arquivo do Playnite.", "Choose the Playnite file.", "Elige el archivo de Playnite."],
+  ["Este arquivo não parece uma exportação do Playnite em português, inglês ou espanhol.", "This file doesn't look like a Playnite export in Portuguese, English or Spanish.", "Este archivo no parece una exportación de Playnite en portugués, inglés o español."],
   ["Espere a Arcádia terminar de sincronizar ou de copiar saves antes de atualizar.", "Wait for Arcádia to finish syncing or backing up saves before updating.", "Espera a que Arcádia termine de sincronizar o de copiar partidas antes de actualizar."],
   ["A Arcádia está sendo atualizada.", "Arcádia is being updated.", "Arcádia se está actualizando."],
   ["Não foi possível atualizar a Arcádia. Confira a internet e tente de novo.", "Couldn't update Arcádia. Check your connection and try again.", "No se pudo actualizar Arcádia. Comprueba la conexión e inténtalo de nuevo."],

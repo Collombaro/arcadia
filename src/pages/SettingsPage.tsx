@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ErrorText, Page, Row, Section, TextButton } from "../components/Page";
-import { api, type CardSize, type Layout, type Settings, type Theme } from "../lib/api";
+import { api, type CardSize, type Imported, type ImportSource, type Layout, type Settings, type Theme } from "../lib/api";
 import { size } from "../lib/format";
 import { STORE_NAME } from "../lib/stores";
 import { useQuery } from "../lib/useQuery";
@@ -206,6 +206,8 @@ export function SettingsPage({ settings, onChange, error, onReport }: Props) {
         </p>
       </Section>
 
+      <ImportSection />
+
       <Section title={t("Atualização")}>
         <label className="flex items-center gap-3 pb-2">
           <input
@@ -231,6 +233,57 @@ export function SettingsPage({ settings, onChange, error, onReport }: Props) {
       </Section>
       {advanced && <Diagnostics />}
     </Page>
+  );
+}
+
+const SOURCES: [ImportSource, string][] = [
+  ["steam", "Steam"],
+  ["galaxy", "GOG Galaxy"],
+  ["playnite", "Playnite"],
+];
+
+/** Traz coleções, favoritos e ocultos de onde a pessoa já os tinha. */
+function ImportSection() {
+  const [busy, setBusy] = useState<ImportSource>();
+  const [done, setDone] = useState<Imported>();
+  const [failure, setFailure] = useState<string>();
+
+  function bring(source: ImportSource) {
+    setBusy(source);
+    setDone(undefined);
+    setFailure(undefined);
+    api
+      .importLibrary(source)
+      .then(
+        (result) => setDone(result ?? undefined),
+        (e) => setFailure(String(e)),
+      )
+      .finally(() => setBusy(undefined));
+  }
+
+  return (
+    <Section
+      title={t("Trazer de outro programa")}
+      hint={t("Coleções, favoritos e ocultos, com horas e notas quando o programa tem. Nada do que você já marcou é desfeito.")}
+    >
+      <div className="flex flex-wrap gap-x-6 gap-y-2 pb-2">
+        {SOURCES.map(([source, name]) => (
+          <TextButton key={source} disabled={busy !== undefined} onClick={() => bring(source)}>
+            {busy === source ? t("Trazendo") : name}
+          </TextButton>
+        ))}
+      </div>
+      <p className="text-sm text-soft">
+        {t("Para o Playnite, exporte a biblioteca em CSV com a extensão Library Exporter Advanced e escolha o arquivo.")}
+      </p>
+      {done && (
+        <p role="status" className="pt-2 text-sm">
+          {t("{found} jogos reconhecidos. Novos: {favorites} favoritos, {hidden} ocultos, {notes} notas e horas em {hours} jogos. Coleções: {collections}.", { ...done })}
+          {done.missing > 0 && ` ${t("Fora da sua biblioteca: {missing}.", { missing: done.missing })}`}
+        </p>
+      )}
+      {failure && <ErrorText>{failure}</ErrorText>}
+    </Section>
   );
 }
 

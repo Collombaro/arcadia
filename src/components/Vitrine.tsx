@@ -50,6 +50,7 @@ const NO_FILTERS: Filters = {
   hidden: false,
   year: null,
   genre: null,
+  collection: null,
   length: null,
   sort: "recent",
 };
@@ -376,6 +377,7 @@ export function Vitrine({ revision, summary, onExit, chosen, onChoose }: Props) 
     filters.installed && t("Instalados"),
     filters.favorite && t("Favoritos"),
     filters.genre && tb(filters.genre),
+    filters.collection,
     filters.length && LENGTHS.find(([, range]) => String(range) === String(filters.length))?.[0],
   ].filter(Boolean);
   // A frase traduzida decide onde o desenho do botão entra.
