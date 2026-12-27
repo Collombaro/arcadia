@@ -21,6 +21,8 @@ use crate::tools::{Output, Tool};
 use crate::{achievements, backup, discord, installs, scripts, shot, sync, window};
 
 const POLL: Duration = Duration::from_secs(5);
+/// A cada quantas consultas o status no Discord é conferido.
+const SHARE_EVERY: u32 = 6;
 /// Lojas e atualizações podem demorar a abrir o jogo.
 const WAIT_FOR_START: u32 = 120;
 /// Consultas seguidas sem processo até a sessão acabar (jogos reabrem janelas).
@@ -622,19 +624,16 @@ fn track(app: &AppHandle, copy: i64, dir: PathBuf) {
 }
 
 /// O status no Discord. Sem ele a sessão segue igual.
-async fn presence(app: &AppHandle, copy: i64, since: i64) -> Option<discord::Presence> {
-    let title: String = {
-        let conn = app.state::<Database>();
-        let conn = conn.lock();
-        conn.query_row(
-            "SELECT gr.title FROM copies c JOIN games g ON g.id = c.game_id
-               JOIN game_groups gr ON gr.id = g.group_id WHERE c.id = ?1",
-            [copy],
-            |row| row.get(0),
-        )
-        .ok()?
-    };
-    discord::show(&title, since).await
+async fn presence(app: &AppHandle, copy: i64, since: i64, shown: &mut Option<discord::Presence>) {
+    let title: rusqlite::Result<String> = app.state::<Database>().lock().query_row(
+        "SELECT gr.title FROM copies c JOIN games g ON g.id = c.game_id
+           JOIN game_groups gr ON gr.id = g.group_id WHERE c.id = ?1",
+        [copy],
+        |row| row.get(0),
+    );
+    if let Ok(title) = title {
+        discord::keep(shown, &title, since).await;
+    }
 }
 
 async fn run_after(app: &AppHandle, copy: i64) -> Result<()> {
@@ -660,21 +659,21 @@ async fn watch(app: &AppHandle, copy: i64, dir: &Path) -> Result<bool> {
     announce(app);
     sync::announce(app);
     let started = now();
-    let mut sharing = false;
     // Guardado até o jogo fechar: ao ser solto, o Discord apaga o status.
-    let mut _shown = None;
+    let (mut shown, mut beat) = (None, 0u32);
     let shots = app.path().app_data_dir()?.join("prints");
     let (mut gone, mut ticks) = (0, 0u32);
     while gone < GONE_AFTER || playing.expected(copy) {
         // A opção vale também com o jogo aberto, ligada ou desligada.
         let wanted = crate::settings::load(&db.lock())?.discord_status;
-        if wanted != sharing {
-            sharing = wanted;
-            _shown = if wanted {
-                presence(app, copy, started).await
-            } else {
-                None
-            };
+        if !wanted {
+            (shown, beat) = (None, 0);
+        } else {
+            // De tempos em tempos: o Discord pode ser aberto ou reaberto durante o jogo.
+            if beat.is_multiple_of(SHARE_EVERY) {
+                presence(app, copy, started, &mut shown).await;
+            }
+            beat += 1;
         }
         tokio::time::sleep(POLL).await;
         let pids = running(&mut system, dir);

@@ -72,6 +72,14 @@ async fn hello(
     if op != FRAME || answer["evt"] != "READY" {
         return Err(io::ErrorKind::ConnectionRefused.into());
     }
+    set(pipe, title, since).await
+}
+
+async fn set(
+    pipe: &mut (impl AsyncRead + AsyncWrite + Unpin),
+    title: &str,
+    since: i64,
+) -> io::Result<()> {
     let set = json!({
         "cmd": "SET_ACTIVITY",
         "nonce": "arcadia",
@@ -96,6 +104,9 @@ async fn open(number: u8) -> io::Result<Presence> {
 }
 
 async fn connect(title: &str, since: i64) -> Option<Presence> {
+    if APP_ID.is_empty() {
+        return None;
+    }
     for number in 0..10 {
         let Ok(mut pipe) = open(number).await else {
             continue;
@@ -107,12 +118,21 @@ async fn connect(title: &str, since: i64) -> Option<Presence> {
     None
 }
 
-/// Mostra o jogo. `None` sem o Discord aberto, o que não é um erro.
-/// Passado o prazo, a ligação é fechada.
-pub async fn show(title: &str, since: i64) -> Option<Presence> {
-    tokio::time::timeout(PATIENCE, connect(title, since))
-        .await
-        .ok()?
+/// Mostra o jogo, ou confere se ele continua lá. Sem o Discord aberto `shown` fica
+/// vazio, o que não é um erro, e a próxima chamada tenta de novo. Passado o prazo,
+/// a ligação é fechada.
+pub async fn keep(shown: &mut Option<Presence>, title: &str, since: i64) {
+    // Tirada daqui enquanto é usada: se o prazo vencer, ela é solta junto.
+    let open = shown.take();
+    let renew = async {
+        if let Some(mut pipe) = open
+            && set(&mut pipe, title, since).await.is_ok()
+        {
+            return Some(pipe);
+        }
+        connect(title, since).await
+    };
+    *shown = tokio::time::timeout(PATIENCE, renew).await.ok().flatten();
 }
 
 #[cfg(test)]
