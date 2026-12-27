@@ -17,6 +17,7 @@ As imagens usam uma biblioteca fictícia. Veja mais no [site da Arcádia](https:
 - Instala, atualiza, verifica e desinstala, com fila de downloads e horário para baixar.
 - Guarda saves antes de desinstalar e leva um save de uma loja para outra.
 - Traz coleções, favoritos e ocultos de outros programas de biblioteca.
+- Mostra o que os donos de um jogo instalado anunciaram na Steam.
 - Guarda instaladores sem DRM e chaves ainda não usadas, avisa o que saiu da biblioteca e anota gastos.
 
 O que cada loja permite varia. As notas de cada versão dizem o que é novo, quais são os limites e o que ainda não foi testado.

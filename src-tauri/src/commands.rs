@@ -24,6 +24,7 @@ use crate::library::{
 use crate::login;
 use crate::logs;
 use crate::metadata::{self, MetadataState};
+use crate::news;
 use crate::offline;
 use crate::play;
 use crate::report;
@@ -155,6 +156,20 @@ pub async fn requirements(
     store: Option<Store>,
 ) -> Result<requirements::Report> {
     requirements::check(&app, id, store).await
+}
+
+#[tauri::command]
+pub async fn news(app: AppHandle, id: i64) -> Result<news::News> {
+    news::of_game(&app, id).await
+}
+
+/// Abre uma notícia no navegador. Só endereços da Steam.
+#[tauri::command]
+pub fn open_news(app: AppHandle, url: String) -> Result<()> {
+    match news::page(&url) {
+        Some(page) => Ok(app.opener().open_url(page, None::<&str>)?),
+        None => Ok(()),
+    }
 }
 
 #[tauri::command(async)]

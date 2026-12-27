@@ -20,6 +20,7 @@ mod login;
 mod logs;
 mod memory;
 mod metadata;
+mod news;
 mod offline;
 mod play;
 mod report;
@@ -136,6 +137,8 @@ pub fn run() {
             commands::rename_manual_game,
             commands::pick_cover,
             commands::requirements,
+            commands::news,
+            commands::open_news,
             commands::achievements,
             commands::refresh_achievements,
             commands::achievements_overview,

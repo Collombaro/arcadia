@@ -211,6 +211,19 @@ export interface Imported {
   hours: number;
 }
 
+export interface News {
+  /** Da mais nova para a mais antiga. */
+  items: {
+    title: string;
+    /** Segundos desde 1970. */
+    date: number;
+    excerpt: string;
+    url: string;
+  }[];
+  /** Nome na Steam, quando o jogo foi achado lá pelo nome. */
+  matched: string | null;
+}
+
 export interface Memory {
   shot: string | null;
   notes: { id: number; at: string; note: string }[];
@@ -537,6 +550,8 @@ export const api = {
     invoke<Game | null>("random_game", { filter, except }),
   recap: (period: Period, back: number) => invoke<Recap>("recap", { period, back }),
   importLibrary: (source: ImportSource) => invoke<Imported | null>("import_library", { source }),
+  news: (id: number) => invoke<News>("news", { id }),
+  openNews: (url: string) => invoke<void>("open_news", { url }),
   requirements: (id: number, store: Store | null) =>
     invoke<Requirements>("requirements", { id, store }),
   achievements: (id: number) => invoke<CopyAchievements[]>("achievements", { id }),

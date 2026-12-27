@@ -1,0 +1,62 @@
+import { useCallback } from "react";
+import { api } from "../lib/api";
+import { day, wasAfter } from "../lib/format";
+import { t } from "../lib/i18n";
+import { tell } from "../lib/notice";
+import { useQuery } from "../lib/useQuery";
+import { Fixable, TextButton } from "./Page";
+
+interface Props {
+  group: number;
+  /** Quando a pessoa jogou pela última vez, para marcar o que veio depois. */
+  lastPlayedAt: string | null;
+  onClose: () => void;
+}
+
+/** O que os donos do jogo anunciaram na Steam. */
+export function NewsPanel({ group, lastPlayedAt, onClose }: Props) {
+  const load = useCallback(() => api.news(group), [group]);
+  const { data, error, loading, reload } = useQuery(load);
+  return (
+    <section aria-label={t("O que mudou")} className="px-8 pt-5">
+      <div className="flex items-baseline justify-between gap-6">
+        <h2 className="font-semibold">{t("O que mudou")}</h2>
+        <TextButton onClick={onClose}>{t("Fechar")}</TextButton>
+      </div>
+      {error && !loading && <Fixable message={error} label={t("Tentar de novo")} onFix={reload} />}
+      {loading && <p className="text-soft">{t("Consultando as novidades da Steam")}</p>}
+      {data && !data.items.length && <p className="text-soft">{t("A Steam não tem novidades deste jogo.")}</p>}
+      {data && data.items.length > 0 && (
+        <>
+          <ul className="max-w-3xl">
+            {data.items.map((item) => {
+              const date = new Date(item.date * 1000);
+              return (
+                <li key={item.url} className="border-t border-line py-3">
+                  <h3 className="font-medium">{item.title}</h3>
+                  <p className="text-sm text-soft">
+                    {day(date.toISOString())}
+                    {lastPlayedAt && wasAfter(date, lastPlayedAt) && (
+                      <span className="text-ink">, {t("depois da última vez que você jogou")}</span>
+                    )}
+                  </p>
+                  {item.excerpt && <p className="text-narrow mt-1 text-sm select-text">{item.excerpt}</p>}
+                  <p className="mt-1 text-sm">
+                    <TextButton onClick={() => api.openNews(item.url).catch((e) => tell({ message: String(e) }))}>
+                      {t("Ler na Steam")}
+                    </TextButton>
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="pt-1 text-sm text-soft">
+            {data.matched
+              ? t("Anúncios do jogo “{matched}” na Steam, no idioma em que foram escritos.", { matched: data.matched })
+              : t("Anúncios do jogo na Steam, no idioma em que foram escritos.")}
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
