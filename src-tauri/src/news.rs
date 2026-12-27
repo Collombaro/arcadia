@@ -17,8 +17,9 @@ const NEWS: &str = "https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/";
 const FEED: &str = "steam_community_announcements";
 const CACHE: &str = "novidades";
 const COUNT: &str = "8";
-/// Tamanho do trecho que a Steam devolve de cada notícia.
-const EXCERPT: &str = "400";
+/// Letras do trecho mostrado de cada notícia. O corte é feito aqui: pedindo um
+/// trecho, a Steam tira as marcas e gruda um parágrafo no outro.
+const EXCERPT: usize = 400;
 /// Onde uma notícia pode levar.
 const HOSTS: [&str; 3] = [
     "store.steampowered.com",
@@ -131,6 +132,16 @@ fn clean(contents: &str) -> String {
         .join(" ")
 }
 
+/// O começo do texto, sem partir uma palavra.
+fn shorten(text: String) -> String {
+    let Some((end, _)) = text.char_indices().nth(EXCERPT) else {
+        return text;
+    };
+    let start = &text[..end];
+    let start = start.rsplit_once(' ').map_or(start, |(words, _)| words);
+    format!("{start}…")
+}
+
 fn read(answer: Answer) -> Vec<Item> {
     answer
         .appnews
@@ -140,7 +151,7 @@ fn read(answer: Answer) -> Vec<Item> {
         .map(|raw| Item {
             title: raw.title.trim().to_owned(),
             date: raw.date,
-            excerpt: clean(&raw.contents),
+            excerpt: shorten(clean(&raw.contents)),
             url: raw.url,
         })
         .collect()
@@ -160,12 +171,7 @@ async fn fetch(steam: Option<&str>, title: &str) -> Result<News> {
     };
     let answer: Answer = HTTP
         .get(NEWS)
-        .query(&[
-            ("appid", id.as_str()),
-            ("count", COUNT),
-            ("maxlength", EXCERPT),
-            ("feeds", FEED),
-        ])
+        .query(&[("appid", id.as_str()), ("count", COUNT), ("feeds", FEED)])
         .send()
         .await?
         .error_for_status()?
@@ -252,6 +258,14 @@ mod tests {
             clean(contents),
             "Update 1.2 Fixes & more notes [PS5] [aberto"
         );
+    }
+
+    #[test]
+    fn keeps_paragraphs_apart_and_cuts_between_words() {
+        assert_eq!(clean("[p]Hello,[/p][p]Today[/p]"), "Hello, Today");
+        assert_eq!(shorten("curto".into()), "curto");
+        let long = shorten("palavra ".repeat(100));
+        assert!(long.ends_with("palavra…") && long.chars().count() <= EXCERPT + 1);
     }
 
     #[test]
