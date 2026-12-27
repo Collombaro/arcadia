@@ -28,7 +28,7 @@ export const TEXTS: [string, string, string][] = [
   ["A Steam não tem novidades deste jogo.", "Steam has no news for this game.", "Steam no tiene novedades de este juego."],
   ["depois da última vez que você jogou", "since you last played", "después de la última vez que jugaste"],
   ["Ler na Steam", "Read on Steam", "Leer en Steam"],
-  ["Anúncios do jogo “{matched}” na Steam, no idioma em que foram escritos.", "Announcements for “{matched}” on Steam, in the language they were written in.", "Anuncios de “{matched}” en Steam, en el idioma en que se escribieron."],
+  ["Estes anúncios são da versão da Steam, “{matched}”. Correções e novidades podem não valer para a sua cópia.", "These announcements are for the Steam version, “{matched}”. Fixes and news may not apply to your copy.", "Estos anuncios son de la versión de Steam, “{matched}”. Las correcciones y novedades pueden no aplicarse a tu copia."],
   ["Anúncios do jogo na Steam, no idioma em que foram escritos.", "The game's announcements on Steam, in the language they were written in.", "Anuncios del juego en Steam, en el idioma en que se escribieron."],
   ["Atualizando", "Updating", "Actualizando"],
   ["Atualizar", "Update", "Actualizar"],
