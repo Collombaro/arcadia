@@ -20,6 +20,7 @@ export const NO_FILTERS: Filters = {
   hidden: false,
   year: null,
   genre: null,
+  collection: null,
   length: null,
   sort: "name",
 };
@@ -229,6 +230,7 @@ export function LibraryPage(props: Props) {
     filters.hidden,
     filters.year !== null,
     filters.genre !== null,
+    filters.collection !== null,
     filters.length !== null,
   ].filter(Boolean).length;
   const bar_ = (
