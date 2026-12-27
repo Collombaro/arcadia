@@ -15,6 +15,7 @@ npm run verificar        # tudo que precisa passar antes de um commit
 npm run tauri build      # instalador em src-tauri/target/release/bundle/nsis
 npm run build:dev-app    # "Arcadia Dev": banco, logins e ícone separados
 npm run build:clean-app  # "Arcadia Teste"; procura builds em Arcadia-Teste-builds, na Área de Trabalho (scripts/pacote-de-teste.mjs)
+npm run build:teste      # build rápida da Arcadia Teste, só para instalar por cima (scripts/build-teste.mjs)
 ```
 
 No Ubuntu, `bash scripts/preparar-linux.sh` instala o necessário, inclusive para checar o código de Windows sem um Windows. O app só é suportado no Windows: passar no Linux não prova que funciona.
