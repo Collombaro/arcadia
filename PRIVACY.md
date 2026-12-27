@@ -14,6 +14,7 @@ Arcádia has no accounts of its own, no ads and no telemetry. Your library, play
 | [GitHub](https://github.com/Collombaro/arcadia/releases) | A request for the latest Arcádia version and, if you choose to update, the installer download | When the app opens. You can turn it off in **Settings** |
 | [GitHub](https://github.com/mtkennerly/ludusavi-manifest) | A download of the public list of save locations | When you use the save features |
 | Steam | The game's Steam number or, for a game from another store, its name | When you open **What changed** or a game's requirements |
+| The Discord app on your PC, which shows it on your profile | The game's name and when it was opened | Only with the status turned on in **Settings** |
 | [PCGamingWiki](https://www.pcgamingwiki.com) | The game you are comparing | When you compare copies of a game |
 | The Arcádia server, which emails the maintainer | What you write in **Report a problem**, the contact if you fill it in, the app and Windows versions and the latest errors, with your user folder hidden | Only when you send a report. The screen shows everything before |
 

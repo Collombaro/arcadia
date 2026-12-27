@@ -9,6 +9,8 @@ export const TEXTS: [string, string, string][] = [
   ["Atualização", "Updates", "Actualizaciones"],
   ["Procurar uma versão nova ao abrir a Arcádia", "Look for a new version when Arcádia opens", "Buscar una versión nueva al abrir Arcádia"],
   ["Conquistas", "Achievements", "Logros"],
+  ["Mostrar no meu status o jogo aberto pela Arcádia", "Show the game opened from Arcádia in my status", "Mostrar en mi estado el juego abierto desde Arcádia"],
+  ["Quem vê o seu perfil vê o nome do jogo e há quanto tempo ele está aberto. O Discord precisa estar aberto neste PC.", "People who see your profile see the game's name and how long it has been open. Discord must be running on this PC.", "Quien ve tu perfil ve el nombre del juego y cuánto tiempo lleva abierto. Discord debe estar abierto en este PC."],
   ["Coleção", "Collection", "Colección"],
   ["Trazer de outro programa", "Bring from another app", "Traer de otro programa"],
   ["Coleções, favoritos e ocultos, com horas e notas quando o programa tem. Nada do que você já marcou é desfeito.", "Collections, favorites and hidden games, with hours and notes when the app has them. Nothing you already marked is undone.", "Colecciones, favoritos y ocultos, con horas y notas cuando el programa las tiene. No se deshace nada de lo que ya marcaste."],

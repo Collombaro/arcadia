@@ -18,6 +18,7 @@ As imagens usam uma biblioteca fictícia. Veja mais no [site da Arcádia](https:
 - Guarda saves antes de desinstalar e leva um save de uma loja para outra.
 - Traz coleções, favoritos e ocultos de outros programas de biblioteca.
 - Mostra o que os donos de um jogo instalado anunciaram na Steam.
+- Se você ligar, mostra no Discord o jogo aberto.
 - Guarda instaladores sem DRM e chaves ainda não usadas, avisa o que saiu da biblioteca e anota gastos.
 
 O que cada loja permite varia. As notas de cada versão dizem o que é novo, quais são os limites e o que ainda não foi testado.

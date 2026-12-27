@@ -6,6 +6,7 @@ mod credentials;
 mod db;
 mod demo;
 mod diagnostics;
+mod discord;
 mod editions;
 mod error;
 mod extras;

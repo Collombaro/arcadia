@@ -18,7 +18,7 @@ use crate::error::{Error, Fix, Result};
 use crate::library::Store;
 use crate::logs;
 use crate::tools::{Output, Tool};
-use crate::{achievements, backup, installs, scripts, shot, sync, window};
+use crate::{achievements, backup, discord, installs, scripts, shot, sync, window};
 
 const POLL: Duration = Duration::from_secs(5);
 /// Lojas e atualizações podem demorar a abrir o jogo.
@@ -621,6 +621,27 @@ fn track(app: &AppHandle, copy: i64, dir: PathBuf) {
     });
 }
 
+/// O status no Discord, se a pessoa ligou. Sem ele a sessão segue igual.
+async fn presence(app: &AppHandle, copy: i64) -> Option<discord::Presence> {
+    let title: String = {
+        let conn = app.state::<Database>();
+        let conn = conn.lock();
+        if !crate::settings::load(&conn).ok()?.discord_status {
+            return None;
+        }
+        conn.query_row(
+            "SELECT gr.title FROM copies c JOIN games g ON g.id = c.game_id
+               JOIN game_groups gr ON gr.id = g.group_id WHERE c.id = ?1",
+            [copy],
+            |row| row.get(0),
+        )
+        .ok()?
+    };
+    let shown = tauri::async_runtime::spawn_blocking(move || discord::show(&title, now()));
+    // Um Discord travado não pode segurar o acompanhamento do jogo.
+    tokio::time::timeout(POLL, shown).await.ok()?.ok()?
+}
+
 async fn run_after(app: &AppHandle, copy: i64) -> Result<()> {
     let plan = scripts::plan(&app.state::<Database>().lock(), copy)?;
     tauri::async_runtime::spawn_blocking(move || scripts::after(&plan)).await?
@@ -643,6 +664,8 @@ async fn watch(app: &AppHandle, copy: i64, dir: &Path) -> Result<bool> {
     playing.set(copy, Phase::Running);
     announce(app);
     sync::announce(app);
+    // Fica até o jogo fechar: ao ser solto, o Discord apaga o status.
+    let _presence = presence(app, copy).await;
     let shots = app.path().app_data_dir()?.join("prints");
     let (mut gone, mut ticks) = (0, 0u32);
     while gone < GONE_AFTER || playing.expected(copy) {

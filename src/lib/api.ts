@@ -425,6 +425,8 @@ export interface Settings {
   noUpdateCheck: boolean;
   /** Moeda dos gastos, como "BRL". Vazio: a do idioma. */
   currency: string;
+  /** Mostra no Discord o jogo aberto. */
+  discordStatus: boolean;
 }
 
 export interface AppInfo {

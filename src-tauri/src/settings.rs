@@ -13,6 +13,7 @@ const NO_SHOTS: &str = "play.no_screenshots";
 const NO_BACKUPS: &str = "saves.no_backups";
 const NO_UPDATE_CHECK: &str = "update.no_check";
 const CURRENCY: &str = "spending.currency";
+const DISCORD: &str = "play.discord_status";
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -65,6 +66,9 @@ pub struct Settings {
     /// Moeda dos gastos, como `BRL`. Vazio: a do idioma do app.
     #[serde(default)]
     pub currency: String,
+    /// Mostra no Discord o jogo aberto pela Arcádia.
+    #[serde(default)]
+    pub discord_status: bool,
 }
 
 /// Regras da fila de downloads.
@@ -153,6 +157,7 @@ pub fn load(conn: &Connection) -> Result<Settings> {
         no_backups: read(conn, NO_BACKUPS)?,
         no_update_check: read(conn, NO_UPDATE_CHECK)?,
         currency: read(conn, CURRENCY)?,
+        discord_status: read(conn, DISCORD)?,
     })
 }
 
@@ -163,7 +168,8 @@ pub fn save(conn: &Connection, settings: &Settings) -> Result<()> {
     write(conn, NO_SHOTS, settings.no_screenshots)?;
     write(conn, NO_BACKUPS, settings.no_backups)?;
     write(conn, NO_UPDATE_CHECK, settings.no_update_check)?;
-    write(conn, CURRENCY, &settings.currency)
+    write(conn, CURRENCY, &settings.currency)?;
+    write(conn, DISCORD, settings.discord_status)
 }
 
 #[cfg(test)]
@@ -185,6 +191,7 @@ mod tests {
             no_backups: true,
             no_update_check: true,
             currency: "USD".into(),
+            discord_status: true,
         };
         save(&conn, &large).unwrap();
         save(&conn, &large).unwrap();
