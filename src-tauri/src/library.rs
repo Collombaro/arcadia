@@ -1591,10 +1591,10 @@ mod tests {
 
         let ids = |games: &[Game]| games.iter().map(|g| g.id).collect::<Vec<_>>();
         let before = shelves(&conn, None).unwrap();
-        assert_eq!(
-            (ids(&before.recent), ids(&before.unplayed)),
-            (vec![], vec![1, 2])
-        );
+        // A ordem dos não jogados muda a cada dia: aqui só importa quem está.
+        let mut unplayed = ids(&before.unplayed);
+        unplayed.sort();
+        assert_eq!((ids(&before.recent), unplayed), (vec![], vec![1, 2]));
         conn.execute_batch(
             "UPDATE copies SET last_played_at = '2026-01-01 10:00:00' WHERE game_id IN (2, 3);
              UPDATE copies SET imported_minutes = 5 WHERE store_game_id = '1086940';",
