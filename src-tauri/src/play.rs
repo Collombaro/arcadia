@@ -621,14 +621,11 @@ fn track(app: &AppHandle, copy: i64, dir: PathBuf) {
     });
 }
 
-/// O status no Discord, se a pessoa ligou. Sem ele a sessão segue igual.
-async fn presence(app: &AppHandle, copy: i64) -> Option<discord::Presence> {
+/// O status no Discord. Sem ele a sessão segue igual.
+async fn presence(app: &AppHandle, copy: i64, since: i64) -> Option<discord::Presence> {
     let title: String = {
         let conn = app.state::<Database>();
         let conn = conn.lock();
-        if !crate::settings::load(&conn).ok()?.discord_status {
-            return None;
-        }
         conn.query_row(
             "SELECT gr.title FROM copies c JOIN games g ON g.id = c.game_id
                JOIN game_groups gr ON gr.id = g.group_id WHERE c.id = ?1",
@@ -637,7 +634,7 @@ async fn presence(app: &AppHandle, copy: i64) -> Option<discord::Presence> {
         )
         .ok()?
     };
-    discord::show(&title, now()).await
+    discord::show(&title, since).await
 }
 
 async fn run_after(app: &AppHandle, copy: i64) -> Result<()> {
@@ -662,16 +659,24 @@ async fn watch(app: &AppHandle, copy: i64, dir: &Path) -> Result<bool> {
     playing.set(copy, Phase::Running);
     announce(app);
     sync::announce(app);
-    // Fica até o jogo fechar: ao ser solto, o Discord apaga o status.
-    let mut shown = presence(app, copy).await;
+    let started = now();
+    let mut sharing = false;
+    // Guardado até o jogo fechar: ao ser solto, o Discord apaga o status.
+    let mut _shown = None;
     let shots = app.path().app_data_dir()?.join("prints");
     let (mut gone, mut ticks) = (0, 0u32);
     while gone < GONE_AFTER || playing.expected(copy) {
-        tokio::time::sleep(POLL).await;
-        // Desligado no meio do jogo, o status sai na hora.
-        if shown.is_some() && !crate::settings::load(&db.lock())?.discord_status {
-            shown = None;
+        // A opção vale também com o jogo aberto, ligada ou desligada.
+        let wanted = crate::settings::load(&db.lock())?.discord_status;
+        if wanted != sharing {
+            sharing = wanted;
+            _shown = if wanted {
+                presence(app, copy, started).await
+            } else {
+                None
+            };
         }
+        tokio::time::sleep(POLL).await;
         let pids = running(&mut system, dir);
         if pids.is_empty() {
             gone += 1;
