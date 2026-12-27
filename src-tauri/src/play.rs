@@ -637,9 +637,7 @@ async fn presence(app: &AppHandle, copy: i64) -> Option<discord::Presence> {
         )
         .ok()?
     };
-    let shown = tauri::async_runtime::spawn_blocking(move || discord::show(&title, now()));
-    // Um Discord travado não pode segurar o acompanhamento do jogo.
-    tokio::time::timeout(POLL, shown).await.ok()?.ok()?
+    discord::show(&title, now()).await
 }
 
 async fn run_after(app: &AppHandle, copy: i64) -> Result<()> {
@@ -665,11 +663,15 @@ async fn watch(app: &AppHandle, copy: i64, dir: &Path) -> Result<bool> {
     announce(app);
     sync::announce(app);
     // Fica até o jogo fechar: ao ser solto, o Discord apaga o status.
-    let _presence = presence(app, copy).await;
+    let mut shown = presence(app, copy).await;
     let shots = app.path().app_data_dir()?.join("prints");
     let (mut gone, mut ticks) = (0, 0u32);
     while gone < GONE_AFTER || playing.expected(copy) {
         tokio::time::sleep(POLL).await;
+        // Desligado no meio do jogo, o status sai na hora.
+        if shown.is_some() && !crate::settings::load(&db.lock())?.discord_status {
+            shown = None;
+        }
         let pids = running(&mut system, dir);
         if pids.is_empty() {
             gone += 1;
