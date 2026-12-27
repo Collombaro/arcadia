@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LoginNotice } from "./components/LoginNotice";
 import { NoticeBar } from "./components/NoticeBar";
 import { NotePrompt } from "./components/NotePrompt";
 import { TopBar, type View } from "./components/TopBar";
 import { UpdateNotice } from "./components/UpdateNotice";
 import { api, onLibraryChanged, type Filters, type Settings } from "./lib/api";
+import { keep, load } from "./lib/saved";
 import { useQuery } from "./lib/useQuery";
 import { DownloadsPage } from "./pages/DownloadsPage";
 import { DuplicatesPage } from "./pages/DuplicatesPage";
@@ -19,14 +20,17 @@ import { KeysPage } from "./pages/KeysPage";
 import { OwnedPage } from "./pages/OwnedPage";
 import { WelcomePage } from "./pages/WelcomePage";
 
-/** Onde a pessoa estava, para recarregar a tela não perder a aba nem os filtros. */
+/** Onde a pessoa estava, para recarregar a tela não perder a página nem a busca. */
 const PLACE = "lugar";
+/** A aba da biblioteca e os filtros, que valem também depois de fechar o app. */
+const LIBRARY = "biblioteca";
 
 function lastPlace(): { view: View; search: string; filters: Filters } {
-  const start = { view: { page: "library", store: null } as View, search: "", filters: NO_FILTERS };
+  const library = load(LIBRARY, { view: { page: "library", store: null } as View, filters: NO_FILTERS });
+  const start = { view: library.view, search: "", filters: { ...NO_FILTERS, ...library.filters } };
   try {
     const saved = JSON.parse(window.sessionStorage.getItem(PLACE) ?? "{}");
-    return { ...start, ...saved, filters: { ...NO_FILTERS, ...saved.filters } };
+    return { ...start, ...saved, filters: { ...start.filters, ...saved.filters } };
   } catch {
     return start;
   }
@@ -41,6 +45,12 @@ export default function App() {
     () => window.sessionStorage.setItem(PLACE, JSON.stringify({ view, search, filters })),
     [view, search, filters],
   );
+  // Fechado em outra página, o app abre na última aba da biblioteca.
+  const tab = useRef(view.page === "library" ? view : load(LIBRARY, { view }).view);
+  useEffect(() => {
+    if (view.page === "library") tab.current = view;
+    keep(LIBRARY, { view: tab.current, filters });
+  }, [view, filters]);
   const summary = useQuery(api.librarySummary);
   const [revision, setRevision] = useState(0);
   const [attention, setAttention] = useState({ removed: 0, keys: 0 });
@@ -129,7 +139,8 @@ export default function App() {
 
   /** Vai para a biblioteca com este jogo aberto. */
   function openGame(id: number) {
-    setFilters(NO_FILTERS);
+    // Sem filtros, para o jogo aparecer; a ordem fica.
+    setFilters({ ...NO_FILTERS, sort: filters.sort });
     navigate({ page: "library", store: null });
     setOpened({ id });
   }
