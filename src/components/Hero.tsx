@@ -13,6 +13,7 @@ import { CoverPicker } from "./CoverPicker";
 import { CancelQuestion, Drives } from "./Drives";
 import { ManageWindow, type Section } from "./ManageWindow";
 import { MemoryPanel } from "./MemoryPanel";
+import { ModsPanel } from "./ModsPanel";
 import { Menu, type MenuItem } from "./Menu";
 import { NewsPanel } from "./NewsPanel";
 import { ErrorText, Fixable, TextButton } from "./Page";
@@ -20,7 +21,7 @@ import { RequirementsPanel } from "./RequirementsPanel";
 import { Versions } from "./Versions";
 
 /** O que abre embaixo do destaque. Só um por vez. */
-type Panel = "achievements" | "news" | "requirements";
+type Panel = "achievements" | "mods" | "news" | "requirements";
 
 /** As lojas que informam conquistas. */
 const ACHIEVEMENTS = new Set<Store>(["steam", "gog", "epic"]);
@@ -156,6 +157,7 @@ export function Hero({ game, store, revision, onJoined, onBack, stacked }: Props
 
   const more: MenuItem[] = [
     { label: t("Requisitos"), run: () => toggle("requirements") },
+    ...(isInstalled(game) ? [{ label: "Mods", run: () => toggle("mods") }] : []),
     ...(dlcs.length ? [{ label: t("Conteúdo adicional ({length})", { length: dlcs.length }), run: () => setManaging("extras") }] : []),
     { label: t("Escrever uma nota"), run: () => setWriting(true) },
     { label: t("Trocar capa"), run: () => setCovering(true) },
@@ -262,6 +264,7 @@ export function Hero({ game, store, revision, onJoined, onBack, stacked }: Props
       {panel === "achievements" && (
         <AchievementsPanel group={game.id} store={store} revision={revision} onClose={() => setPanel(undefined)} />
       )}
+      {panel === "mods" && <ModsPanel key={game.id} group={game.id} onClose={() => setPanel(undefined)} />}
       {panel === "news" && (
         <NewsPanel key={game.id} group={game.id} lastPlayedAt={game.lastPlayedAt} onClose={() => setPanel(undefined)} />
       )}
