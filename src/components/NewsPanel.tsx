@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { api } from "../lib/api";
+import { api, type Store } from "../lib/api";
 import { day, wasAfter } from "../lib/format";
 import { t } from "../lib/i18n";
 import { tell } from "../lib/notice";
@@ -8,15 +8,19 @@ import { Fixable, TextButton } from "./Page";
 
 interface Props {
   group: number;
+  title: string;
+  /** A loja da cópia em uso: se não for a Steam, os anúncios podem não valer para ela. */
+  store: Store | null;
   /** Quando a pessoa jogou pela última vez, para marcar o que veio depois. */
   lastPlayedAt: string | null;
   onClose: () => void;
 }
 
 /** O que os donos do jogo anunciaram na Steam. */
-export function NewsPanel({ group, lastPlayedAt, onClose }: Props) {
+export function NewsPanel({ group, title, store, lastPlayedAt, onClose }: Props) {
   const load = useCallback(() => api.news(group), [group]);
   const { data, error, loading, reload } = useQuery(load);
+  const elsewhere = data?.matched || (store && store !== "steam");
   return (
     <section aria-label={t("O que mudou")} className="px-8 pt-5">
       <div className="flex items-baseline justify-between gap-6">
@@ -29,9 +33,9 @@ export function NewsPanel({ group, lastPlayedAt, onClose }: Props) {
       {data && data.items.length > 0 && (
         <>
           {/* Antes da lista: de quem são os anúncios muda o sentido deles. */}
-          {data.matched ? (
+          {elsewhere ? (
             <p className="my-2 max-w-3xl border border-ink px-4 py-3 font-medium">
-              {t("Estes anúncios são da versão da Steam, “{matched}”. Correções e novidades podem não valer para a sua cópia.", { matched: data.matched })}
+              {t("Estes anúncios são da versão da Steam, “{matched}”. Correções e novidades podem não valer para a sua cópia.", { matched: data.matched ?? title })}
             </p>
           ) : (
             <p className="pb-2 text-sm text-soft">{t("Anúncios do jogo na Steam, no idioma em que foram escritos.")}</p>
