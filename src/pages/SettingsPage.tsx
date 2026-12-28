@@ -122,81 +122,80 @@ export function SettingsPage({ settings, onChange, error, onReport }: Props) {
               <ErrorText>{error}</ErrorText>
             </div>
           )}
-          {category === "general" && (
-            <>
-              <Section title={t("Idioma")}>
-                <div role="group" aria-label={t("Idioma")} className="flex gap-6 pb-2">
-                  {LANGUAGES.map(({ id, name }) => (
-                    <button
-                      key={id}
-                      type="button"
-                      lang={id}
-                      aria-pressed={language === id}
-                      onClick={() => id !== language && setLanguage(id)}
-                      className={`border-b-2 pb-1 ${language === id ? "border-accent" : "border-transparent text-soft"}`}
-                    >
-                      {name}
-                    </button>
-                  ))}
-                </div>
-              </Section>
+          {/* Só escondida: desmontar perderia o andamento e o resultado de uma importação. */}
+          <div hidden={category !== "general"}>
+            <Section title={t("Idioma")}>
+              <div role="group" aria-label={t("Idioma")} className="flex gap-6 pb-2">
+                {LANGUAGES.map(({ id, name }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    lang={id}
+                    aria-pressed={language === id}
+                    onClick={() => id !== language && setLanguage(id)}
+                    className={`border-b-2 pb-1 ${language === id ? "border-accent" : "border-transparent text-soft"}`}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+            </Section>
 
-              <Section title={t("Onde parei?")} hint={t("Ao fechar um jogo, a Arcádia pergunta onde você parou.")}>
-                <label className="flex items-center gap-3 pb-2">
-                  <input
-                    type="checkbox"
-                    checked={!settings.noScreenshots}
-                    onChange={(e) => onChange({ ...settings, noScreenshots: !e.target.checked })}
-                  />
-                  {t("Guardar um print da tela do jogo durante a sessão, só no seu PC")}
-                </label>
-              </Section>
+            <Section title={t("Onde parei?")} hint={t("Ao fechar um jogo, a Arcádia pergunta onde você parou.")}>
+              <label className="flex items-center gap-3 pb-2">
+                <input
+                  type="checkbox"
+                  checked={!settings.noScreenshots}
+                  onChange={(e) => onChange({ ...settings, noScreenshots: !e.target.checked })}
+                />
+                {t("Guardar um print da tela do jogo durante a sessão, só no seu PC")}
+              </label>
+            </Section>
 
-              <Section
-                title={t("Cópia dos saves")}
-                hint={t("Ao fechar um jogo, a Arcádia guarda os saves. Ficam as 5 últimas cópias de cada um.")}
-              >
-                <label className="flex items-center gap-3 pb-2">
-                  <input
-                    type="checkbox"
-                    checked={!settings.noBackups}
-                    onChange={(e) => onChange({ ...settings, noBackups: !e.target.checked })}
-                  />
-                  {t("Copiar os saves automaticamente")}
-                </label>
-                <p className="text-sm text-soft">
-                  {t("{valor} Saves com mais de 500 MB ficam de fora.", { valor: backups.data === undefined ? t("Medindo") : t("Ocupando {data}.", { data: size(backups.data) }) })}
-                </p>
-              </Section>
+            <Section
+              title={t("Cópia dos saves")}
+              hint={t("Ao fechar um jogo, a Arcádia guarda os saves. Ficam as 5 últimas cópias de cada um.")}
+            >
+              <label className="flex items-center gap-3 pb-2">
+                <input
+                  type="checkbox"
+                  checked={!settings.noBackups}
+                  onChange={(e) => onChange({ ...settings, noBackups: !e.target.checked })}
+                />
+                {t("Copiar os saves automaticamente")}
+              </label>
+              <p className="text-sm text-soft">
+                {t("{valor} Saves com mais de 500 MB ficam de fora.", { valor: backups.data === undefined ? t("Medindo") : t("Ocupando {data}.", { data: size(backups.data) }) })}
+              </p>
+            </Section>
 
-              <ImportSection />
+            <ImportSection />
 
-              <Section title="Discord">
-                <label className="flex items-center gap-3 pb-2">
-                  <input
-                    type="checkbox"
-                    checked={settings.discordStatus}
-                    onChange={(e) => onChange({ ...settings, discordStatus: e.target.checked })}
-                  />
-                  {t("Mostrar no meu status o jogo aberto pela Arcádia")}
-                </label>
-                <p className="text-sm text-soft">
-                  {t("Quem vê o seu perfil vê o nome do jogo e há quanto tempo ele está aberto. O Discord precisa estar aberto neste PC.")}
-                </p>
-              </Section>
+            <Section title="Discord">
+              <label className="flex items-center gap-3 pb-2">
+                <input
+                  type="checkbox"
+                  checked={settings.discordStatus}
+                  onChange={(e) => onChange({ ...settings, discordStatus: e.target.checked })}
+                />
+                {t("Mostrar no meu status o jogo aberto pela Arcádia")}
+              </label>
+              <p className="text-sm text-soft">
+                {t("Quem vê o seu perfil vê o nome do jogo e há quanto tempo ele está aberto. O Discord precisa estar aberto neste PC.")}
+              </p>
+            </Section>
 
-              <Section title={t("Atualização")}>
-                <label className="flex items-center gap-3 pb-2">
-                  <input
-                    type="checkbox"
-                    checked={!settings.noUpdateCheck}
-                    onChange={(e) => onChange({ ...settings, noUpdateCheck: !e.target.checked })}
-                  />
-                  {t("Procurar uma versão nova ao abrir a Arcádia")}
-                </label>
-              </Section>
-            </>
-          )}
+            <Section title={t("Atualização")}>
+              <label className="flex items-center gap-3 pb-2">
+                <input
+                  type="checkbox"
+                  checked={!settings.noUpdateCheck}
+                  onChange={(e) => onChange({ ...settings, noUpdateCheck: !e.target.checked })}
+                />
+                {t("Procurar uma versão nova ao abrir a Arcádia")}
+              </label>
+            </Section>
+          </div>
           {category === "appearance" && (
             <>
               <Section title={t("Layout")}>
