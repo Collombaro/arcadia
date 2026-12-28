@@ -797,7 +797,7 @@ fn read_vdf(path: &Path) -> Option<vdf::Value> {
 
 #[derive(Debug, PartialEq, Serialize)]
 pub struct LocalAccount {
-    id: String,
+    pub id: String,
     name: String,
 }
 

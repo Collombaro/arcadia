@@ -15,6 +15,7 @@ use crate::db::{self, Database};
 use crate::error::{Problem, Result};
 use crate::extras;
 use crate::grouping;
+use crate::import;
 use crate::install;
 use crate::library::{
     self, Candidate, Dlc, Duplicate, Facets, Game, GameFilter, GamePage, LibrarySummary, Owned,
@@ -23,6 +24,8 @@ use crate::library::{
 use crate::login;
 use crate::logs;
 use crate::metadata::{self, MetadataState};
+use crate::mods;
+use crate::news;
 use crate::offline;
 use crate::play;
 use crate::report;
@@ -72,6 +75,36 @@ pub fn open_release_notes(app: AppHandle) -> Result<()> {
         None::<&str>,
     )?;
     Ok(())
+}
+
+/// Onde fica cada documento do "Sobre". `None` para um nome que não existe.
+fn document_page(document: &str, portuguese: bool) -> Option<String> {
+    let file = match (document, portuguese) {
+        ("privacy", true) => "PRIVACY.pt-BR.md",
+        ("privacy", false) => "PRIVACY.md",
+        ("trademarks", true) => "TRADEMARKS.pt-BR.md",
+        ("trademarks", false) => "TRADEMARKS.md",
+        ("license", _) => "LICENSE",
+        _ => return None,
+    };
+    // A Arcádia Teste anda na frente da versão lançada, que é a que está na main.
+    let branch = if cfg!(feature = "clean") {
+        "develop"
+    } else {
+        "main"
+    };
+    Some(format!(
+        "https://github.com/Collombaro/arcadia/blob/{branch}/{file}"
+    ))
+}
+
+/// Abre um documento do projeto no navegador. A interface só escolhe entre os da lista.
+#[tauri::command]
+pub fn open_document(app: AppHandle, document: String, portuguese: bool) -> Result<()> {
+    match document_page(&document, portuguese) {
+        Some(page) => Ok(app.opener().open_url(page, None::<&str>)?),
+        None => Ok(()),
+    }
 }
 
 #[derive(Serialize)]
@@ -154,6 +187,32 @@ pub async fn requirements(
     store: Option<Store>,
 ) -> Result<requirements::Report> {
     requirements::check(&app, id, store).await
+}
+
+#[tauri::command]
+pub async fn mods(app: AppHandle, id: i64) -> Result<Vec<mods::Mod>> {
+    mods::of_game(&app, id).await
+}
+
+/// Abre a página de um item da Oficina.
+#[tauri::command]
+pub fn open_workshop(app: AppHandle, item: u64) -> Result<()> {
+    let page = format!("https://steamcommunity.com/sharedfiles/filedetails/?id={item}");
+    Ok(app.opener().open_url(page, None::<&str>)?)
+}
+
+#[tauri::command]
+pub async fn news(app: AppHandle, id: i64) -> Result<news::News> {
+    news::of_game(&app, id).await
+}
+
+/// Abre uma notícia no navegador. Só endereços da Steam.
+#[tauri::command]
+pub fn open_news(app: AppHandle, url: String) -> Result<()> {
+    match news::page(&url) {
+        Some(page) => Ok(app.opener().open_url(page, None::<&str>)?),
+        None => Ok(()),
+    }
 }
 
 #[tauri::command(async)]
@@ -583,6 +642,32 @@ pub async fn import_folder(app: AppHandle, copy: i64, path: String) -> Result<St
     install::import(&app, copy, &path).await
 }
 
+/// Traz coleções, favoritos e ocultos de outro programa. O do Playnite é um
+/// arquivo que a pessoa escolhe: `None` se ela desistir.
+#[tauri::command(async)]
+pub fn import_library(app: AppHandle, source: import::Source) -> Result<Option<import::Summary>> {
+    let file = if source == import::Source::Playnite {
+        let dialog = app
+            .dialog()
+            .file()
+            .set_title(crate::lang::pick(
+                "Escolha o arquivo exportado do Playnite",
+                "Choose the file exported from Playnite",
+                "Elige el archivo exportado de Playnite",
+            ))
+            .add_filter("CSV", &["csv"]);
+        let Some(file) = dialog.blocking_pick_file() else {
+            return Ok(None);
+        };
+        file.into_path().ok()
+    } else {
+        None
+    };
+    let summary = import::run(&mut app.state::<Database>().lock(), source, file.as_deref())?;
+    sync::announce(&app);
+    Ok(Some(summary))
+}
+
 /// Deixa a pessoa escolher uma pasta. `None` se ela desistir.
 #[tauri::command(async)]
 pub fn pick_folder(app: AppHandle, start: Option<String>) -> Option<String> {
@@ -890,4 +975,27 @@ pub fn sync_library(app: AppHandle, store: Option<Store>) {
 #[tauri::command(async)]
 pub fn open_steam_downloads(app: AppHandle) -> Result<()> {
     install::open_steam_downloads(&app)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn about_links_only_open_project_documents() {
+        let page = |document, portuguese| document_page(document, portuguese);
+        assert!(
+            page("privacy", true)
+                .unwrap()
+                .ends_with("/PRIVACY.pt-BR.md")
+        );
+        assert!(page("privacy", false).unwrap().ends_with("/PRIVACY.md"));
+        assert!(
+            page("trademarks", true)
+                .unwrap()
+                .ends_with("/TRADEMARKS.pt-BR.md")
+        );
+        assert!(page("license", false).unwrap().ends_with("/LICENSE"));
+        assert_eq!(page("../../segredo", true), None);
+    }
 }

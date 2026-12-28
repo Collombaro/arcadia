@@ -12,6 +12,9 @@ const moment = (utc: string) => new Date(`${utc.replace(" ", "T").replace(/Z$/, 
 
 const monthYear = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" });
 
+/** A data veio depois de uma hora guardada no banco? */
+export const wasAfter = (when: Date, utc: string) => when > moment(utc);
+
 /** "hoje", "ontem", "há 9 dias", "há 2 meses" ou, de um ano para trás, "em março de 2024". */
 export function lastPlayed(utc: string): string {
   const then = moment(utc);

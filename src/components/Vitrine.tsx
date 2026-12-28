@@ -11,6 +11,7 @@ import { CoverMark } from "./CoverMark";
 import { PAGE_SIZE } from "./CoverGrid";
 import { LENGTHS } from "./FilterBar";
 import { VitrineFilters } from "./VitrineFilters";
+import { keep, load } from "../lib/saved";
 import { t, tb } from "../lib/i18n";
 
 interface Props {
@@ -50,9 +51,12 @@ const NO_FILTERS: Filters = {
   hidden: false,
   year: null,
   genre: null,
+  collection: null,
   length: null,
   sort: "recent",
 };
+/** Os filtros daqui valem depois de fechar o app, à parte dos da biblioteca. */
+const FILTERS = "vitrine";
 /** Quantos jogos LT e RT pulam quando a ordem não é por nome. */
 const LEAP = 10;
 
@@ -77,7 +81,8 @@ export function Vitrine({ revision, summary, onExit, chosen, onChoose }: Props) 
   const [fullscreen, setFullscreen] = useState(false);
   /** O jogo que A instala se for apertado de novo. */
   const [asking, setAsking] = useState<number>();
-  const [filters, setFilters] = useState(NO_FILTERS);
+  const [filters, setFilters] = useState(() => load(FILTERS, NO_FILTERS));
+  useEffect(() => keep(FILTERS, filters), [filters]);
   const [facets, setFacets] = useState<Facets>();
   const [filtering, setFiltering] = useState(false);
   /** O que a pessoa digitou para achar um jogo. */
@@ -376,6 +381,7 @@ export function Vitrine({ revision, summary, onExit, chosen, onChoose }: Props) 
     filters.installed && t("Instalados"),
     filters.favorite && t("Favoritos"),
     filters.genre && tb(filters.genre),
+    filters.collection,
     filters.length && LENGTHS.find(([, range]) => String(range) === String(filters.length))?.[0],
   ].filter(Boolean);
   // A frase traduzida decide onde o desenho do botão entra.

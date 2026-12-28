@@ -25,6 +25,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0012_igdb_v2.sql"),
     include_str!("../migrations/0013_avaliacao.sql"),
     include_str!("../migrations/0014_pasta_reusada.sql"),
+    include_str!("../migrations/0015_importar.sql"),
 ];
 const SUPPORTED: u32 = MIGRATIONS.len() as u32;
 

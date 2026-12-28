@@ -1,3 +1,5 @@
+// Copyright © 2026 Collombaro. GPL-3.0-or-later, com termos adicionais em TRADEMARKS.md.
+
 mod achievements;
 mod backup;
 mod commands;
@@ -6,19 +8,24 @@ mod credentials;
 mod db;
 mod demo;
 mod diagnostics;
+mod discord;
 mod editions;
 mod error;
 mod extras;
 mod fuzzy;
 mod grouping;
+mod import;
 mod install;
 mod installs;
 mod lang;
 mod library;
+mod local_build;
 mod login;
 mod logs;
 mod memory;
 mod metadata;
+mod mods;
+mod news;
 mod offline;
 mod play;
 mod report;
@@ -135,6 +142,10 @@ pub fn run() {
             commands::rename_manual_game,
             commands::pick_cover,
             commands::requirements,
+            commands::mods,
+            commands::open_workshop,
+            commands::news,
+            commands::open_news,
             commands::achievements,
             commands::refresh_achievements,
             commands::achievements_overview,
@@ -194,6 +205,7 @@ pub fn run() {
             commands::open_steam_downloads,
             commands::uninstall,
             commands::import_folder,
+            commands::import_library,
             commands::download_rules,
             commands::save_download_rules,
             commands::install_dirs,
@@ -227,6 +239,7 @@ pub fn run() {
             commands::check_tools,
             commands::check_credentials,
             commands::open_data_folder,
+            commands::open_document,
             commands::detect_steam,
             commands::connect_steam,
             commands::open_epic_login,

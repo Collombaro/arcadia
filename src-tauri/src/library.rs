@@ -142,6 +142,7 @@ pub struct GameFilter {
     pub hidden: bool,
     pub year: Option<i64>,
     pub genre: Option<String>,
+    pub collection: Option<String>,
     /// Quanto falta para terminar, em minutos: do primeiro até antes do segundo.
     pub length: Option<(i64, i64)>,
     pub sort: Sort,
@@ -172,6 +173,8 @@ pub struct Shelves {
 pub struct Facets {
     pub years: Vec<i64>,
     pub genres: Vec<String>,
+    /// Coleções trazidas de outro programa.
+    pub collections: Vec<String>,
     /// Se a duração de algum jogo é conhecida.
     pub lengths: bool,
 }
@@ -320,12 +323,17 @@ const VERSIONS_OF: &str = "
                UNION ALL
                SELECT c.last_played_at FROM copies c WHERE c.game_id = g.id AND {here})
            ) AS last_played_at,
-           (SELECT coalesce(sum(unixepoch(p.ended_at) - unixepoch(p.started_at)), 0) / 60
-              FROM play_sessions p JOIN copies c ON c.id = p.copy_id
-             WHERE c.game_id = g.id AND {here}
-               AND (c.store <> 'steam' OR c.imported_minutes = 0))
-           + (SELECT coalesce(sum(c.imported_minutes), 0)
-                FROM copies c WHERE c.game_id = g.id AND {here}) AS played_minutes,
+           (SELECT coalesce(sum(max(
+                   c.imported_minutes + iif(c.store <> 'steam' OR c.imported_minutes = 0,
+                       (SELECT coalesce(sum(unixepoch(p.ended_at) - unixepoch(p.started_at)), 0) / 60
+                          FROM play_sessions p WHERE p.copy_id = c.id), 0),
+                   iif(c.outside_minutes = 0, 0, c.outside_minutes
+                       + (SELECT coalesce(sum(unixepoch(p.ended_at)
+                                     - max(unixepoch(p.started_at), unixepoch(c.outside_at))), 0) / 60
+                            FROM play_sessions p
+                           WHERE p.copy_id = c.id
+                             AND unixepoch(p.ended_at) > unixepoch(c.outside_at))))), 0)
+              FROM copies c WHERE c.game_id = g.id AND {here}) AS played_minutes,
            (SELECT coalesce(max(c.installed), 0) FROM copies c
              WHERE c.game_id = g.id AND {here}) AS installed,
            (SELECT max(c.installed_at) FROM copies c
@@ -334,6 +342,18 @@ const VERSIONS_OF: &str = "
            (SELECT count(DISTINCT c.store) FROM copies c
              WHERE c.game_id = g.id AND c.family_copies = 0) AS stores
       FROM games g";
+
+/// Os minutos jogados de uma versão, por cópia: o número dela, a loja e quanto.
+pub fn copy_minutes(conn: &Connection, game: i64) -> Result<Vec<(i64, String, i64)>> {
+    let one_copy = VERSIONS_OF.replace("{here}", "c.id = o.id");
+    let sql = format!(
+        "SELECT o.id, o.store, (SELECT played_minutes FROM ({one_copy} WHERE g.id = o.game_id))
+           FROM copies o WHERE o.game_id = ?1 ORDER BY o.id"
+    );
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map([game], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
 
 /// Todas as cópias contam.
 fn versions_everywhere() -> String {
@@ -414,6 +434,9 @@ fn read_games(
                                   AND (c.family_copies = 0 OR NOT :own_only))) OVER game AS in_store,
                    max(EXISTS (SELECT 1 FROM json_each(v.genres)
                                 WHERE value = :genre)) OVER game AS in_genre,
+                   max(EXISTS (SELECT 1 FROM collections k
+                                WHERE k.game_id = v.id AND k.name = :collection))
+                       OVER game AS in_collection,
                    min(v.hidden) OVER game AS all_hidden
               FROM v JOIN game_groups gr ON gr.id = v.group_id
              WHERE v.hidden = 0 OR :hidden
@@ -438,6 +461,7 @@ fn read_games(
             AND (NOT :family OR NOT r.has_own)
             AND (:year IS NULL OR r.in_year)
             AND (:genre IS NULL OR r.in_genre)
+            AND (:collection IS NULL OR r.in_collection)
             AND (:length_from IS NULL
                  OR (r.group_beat - r.group_minutes >= :length_from
                      AND r.group_beat - r.group_minutes < :length_to))
@@ -454,7 +478,7 @@ fn read_games(
                      AND NOT EXISTS (
                          SELECT 1 FROM copies c JOIN games g ON g.id = c.game_id
                           WHERE g.group_id = r.group_id
-                            AND (c.imported_minutes > 0 OR c.last_played_at IS NOT NULL
+                            AND (c.imported_minutes + c.outside_minutes > 0 OR c.last_played_at IS NOT NULL
                                  OR EXISTS (SELECT 1 FROM play_sessions p WHERE p.copy_id = c.id)))))
           ORDER BY (:starts IS NOT NULL
                     AND r.group_name NOT GLOB :starts || '*'
@@ -472,6 +496,7 @@ fn read_games(
             ":played": selection.played,
             ":year": filter.year,
             ":genre": filter.genre,
+            ":collection": filter.collection,
             ":length_from": filter.length.map(|(from, _)| from),
             ":length_to": filter.length.map(|(_, to)| to),
             ":hidden": filter.hidden,
@@ -667,7 +692,12 @@ pub fn facets(conn: &Connection) -> Result<Facets> {
     )?;
     let mut genres = conn
         .prepare_cached("SELECT DISTINCT j.value FROM games g, json_each(g.genres) j ORDER BY 1")?;
+    let mut collections =
+        conn.prepare_cached("SELECT DISTINCT name FROM collections ORDER BY name COLLATE NOCASE")?;
     Ok(Facets {
+        collections: collections
+            .query_map([], |row| row.get(0))?
+            .collect::<rusqlite::Result<_>>()?,
         years: years
             .query_map([], |row| row.get(0))?
             .collect::<rusqlite::Result<_>>()?,
@@ -1591,10 +1621,10 @@ mod tests {
 
         let ids = |games: &[Game]| games.iter().map(|g| g.id).collect::<Vec<_>>();
         let before = shelves(&conn, None).unwrap();
-        assert_eq!(
-            (ids(&before.recent), ids(&before.unplayed)),
-            (vec![], vec![1, 2])
-        );
+        // A ordem dos não jogados muda a cada dia: aqui só importa quem está.
+        let mut unplayed = ids(&before.unplayed);
+        unplayed.sort();
+        assert_eq!((ids(&before.recent), unplayed), (vec![], vec![1, 2]));
         conn.execute_batch(
             "UPDATE copies SET last_played_at = '2026-01-01 10:00:00' WHERE game_id IN (2, 3);
              UPDATE copies SET imported_minutes = 5 WHERE store_game_id = '1086940';",

@@ -16,6 +16,10 @@ As imagens usam uma biblioteca fictícia. Veja mais no [site da Arcádia](https:
 - Abre os jogos, conta o tempo e pergunta onde você parou.
 - Instala, atualiza, verifica e desinstala, com fila de downloads e horário para baixar.
 - Guarda saves antes de desinstalar e leva um save de uma loja para outra.
+- Traz coleções, favoritos e ocultos de outros programas de biblioteca.
+- Mostra o que os donos de um jogo instalado anunciaram na Steam.
+- Se você ligar, mostra no Discord o jogo aberto.
+- Lista os mods já instalados num jogo.
 - Guarda instaladores sem DRM e chaves ainda não usadas, avisa o que saiu da biblioteca e anota gastos.
 
 O que cada loja permite varia. As notas de cada versão dizem o que é novo, quais são os limites e o que ainda não foi testado.
@@ -93,4 +97,6 @@ A Arcádia não tem telemetria. Veja na [política de privacidade](PRIVACY.pt-BR
 
 ## Licença
 
-GPLv3 ou posterior. Veja [LICENSE](LICENSE). As ferramentas das lojas que acompanham o app, como [Legendary](https://github.com/legendary-gl/legendary), [gogdl](https://github.com/Heroic-Games-Launcher/heroic-gogdl) e [Nile](https://github.com/imLinguin/nile), são projetos separados, com as próprias licenças.
+GPLv3 ou posterior. Veja [LICENSE](LICENSE). As ferramentas das lojas que acompanham o app, como [Legendary](https://github.com/legendary-gl/legendary), [gogdl](https://github.com/Heroic-Games-Launcher/heroic-gogdl) e [Nile](https://github.com/imLinguin/nile), são projetos separados, com as próprias licenças. A instalação grava, na pasta do app, a licença em `LICENSE.txt` e os avisos de terceiros em `THIRD-PARTY-NOTICES.txt`, com o código-fonte de cada ferramenta.
+
+Copyright © 2026 Collombaro. A licença não cobre os nomes "Arcádia" e "Arcadia" nem o ícone: uma versão modificada precisa dos próprios. Veja [autoria, nome e ícone](TRADEMARKS.pt-BR.md).

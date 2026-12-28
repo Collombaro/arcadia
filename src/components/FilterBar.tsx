@@ -69,6 +69,16 @@ export function FilterBar({ filters, onChange, onClear, facets, narrow }: Props)
           onClear={() => set({ genre: null })}
         />
       )}
+      {facets.collections.length > 0 && (
+        <Dropdown
+          typed
+          label={t("Coleção")}
+          value={filters.collection}
+          options={facets.collections.map((collection) => ({ value: collection, label: collection }))}
+          onChange={(collection) => set({ collection })}
+          onClear={() => set({ collection: null })}
+        />
+      )}
       {facets.lengths && (
         <Dropdown
           label={t("Tempo para zerar")}

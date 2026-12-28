@@ -105,6 +105,7 @@ export interface Filters {
   hidden: boolean;
   year: number | null;
   genre: string | null;
+  collection: string | null;
   /** Quanto falta para terminar, em minutos: do primeiro até antes do segundo. */
   length: [number, number] | null;
   sort: Sort;
@@ -120,6 +121,8 @@ export interface GameFilter extends Partial<Filters> {
 export interface Facets {
   years: number[];
   genres: string[];
+  /** Coleções trazidas de outro programa. */
+  collections: string[];
   lengths: boolean;
 }
 
@@ -193,6 +196,44 @@ export interface Comparison {
   notice: string | null;
   /** O PCGamingWiki não respondeu ao app, mas a página abre no navegador. */
   page: boolean;
+}
+
+export type ProjectDocument = "privacy" | "trademarks" | "license";
+export type ImportSource = "steam" | "galaxy" | "playnite";
+
+/** O que uma importação trouxe. */
+export interface Imported {
+  found: number;
+  missing: number;
+  favorites: number;
+  hidden: number;
+  collections: number;
+  notes: number;
+  hours: number;
+}
+
+export interface News {
+  /** Da mais nova para a mais antiga. */
+  items: {
+    title: string;
+    /** Segundos desde 1970. */
+    date: number;
+    excerpt: string;
+    url: string;
+  }[];
+  /** Nome na Steam, quando o jogo foi achado lá pelo nome. */
+  matched: string | null;
+}
+
+export type ModSource = "workshop" | "vortex" | "curseforge";
+
+export interface Mod {
+  name: string;
+  source: ModSource;
+  /** O número do item na Oficina Steam. */
+  workshop: string | null;
+  /** A instância do CurseForge. */
+  instance: string | null;
 }
 
 export interface Memory {
@@ -396,6 +437,8 @@ export interface Settings {
   noUpdateCheck: boolean;
   /** Moeda dos gastos, como "BRL". Vazio: a do idioma. */
   currency: string;
+  /** Mostra no Discord o jogo aberto. */
+  discordStatus: boolean;
 }
 
 export interface AppInfo {
@@ -520,6 +563,11 @@ export const api = {
   randomGame: (filter: GameFilter, except: number | null) =>
     invoke<Game | null>("random_game", { filter, except }),
   recap: (period: Period, back: number) => invoke<Recap>("recap", { period, back }),
+  mods: (id: number) => invoke<Mod[]>("mods", { id }),
+  openWorkshop: (item: string) => invoke<void>("open_workshop", { item: Number(item) }),
+  importLibrary: (source: ImportSource) => invoke<Imported | null>("import_library", { source }),
+  news: (id: number) => invoke<News>("news", { id }),
+  openNews: (url: string) => invoke<void>("open_news", { url }),
   requirements: (id: number, store: Store | null) =>
     invoke<Requirements>("requirements", { id, store }),
   achievements: (id: number) => invoke<CopyAchievements[]>("achievements", { id }),
@@ -542,7 +590,7 @@ export const api = {
     invoke<void>("rename_manual_game", { copy, title }),
   removeManualGame: (copy: number) => invoke<void>("remove_manual_game", { copy }),
   appInfo: () => invoke<AppInfo>("app_info"),
-  checkUpdate: () => invoke<{ version: string } | null>("check_update"),
+  checkUpdate: () => invoke<{ version: string; local: boolean } | null>("check_update"),
   installUpdate: () => invoke<void>("install_update"),
   openReleaseNotes: () => invoke<void>("open_release_notes"),
   librarySummary: () => invoke<LibrarySummary>("library_summary"),
@@ -646,6 +694,8 @@ export const api = {
   checkTools: () => invoke<ToolStatus[]>("check_tools"),
   checkCredentials: () => invoke<void>("check_credentials"),
   openDataFolder: () => invoke<void>("open_data_folder"),
+  openDocument: (document: ProjectDocument, portuguese: boolean) =>
+    invoke<void>("open_document", { document, portuguese }),
   detectStores: () => invoke<FoundStore[]>("detect_stores"),
   detectSteam: () => invoke<{ id: string; name: string } | null>("detect_steam"),
   openSteamKeyPage: () => invoke<void>("open_steam_key_page"),

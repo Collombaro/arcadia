@@ -6,7 +6,7 @@ pub mod epic;
 pub mod gog;
 pub mod itch;
 pub mod steam;
-mod vdf;
+pub(crate) mod vdf;
 
 use std::collections::HashSet;
 use std::sync::LazyLock;

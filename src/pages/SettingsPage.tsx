@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ErrorText, Page, Row, Section, TextButton } from "../components/Page";
-import { api, type CardSize, type Layout, type Settings, type Theme } from "../lib/api";
+import { api, type AppInfo, type CardSize, type Imported, type ImportSource, type Layout, type ProjectDocument, type Settings, type Theme } from "../lib/api";
 import { size } from "../lib/format";
 import { STORE_NAME } from "../lib/stores";
 import { useQuery } from "../lib/useQuery";
@@ -23,6 +23,15 @@ const CARD_SIZES: [CardSize, string][] = [
   ["small", t("Pequenas")],
   ["medium", t("Médias")],
   ["large", t("Grandes")],
+];
+
+type Category = "general" | "appearance" | "help" | "advanced" | "about";
+const CATEGORIES: [Category, string][] = [
+  ["general", t("Geral")],
+  ["appearance", t("Aparência")],
+  ["help", t("Ajuda")],
+  ["advanced", t("Avançado")],
+  ["about", t("Sobre")],
 ];
 
 /** Os blocos de cada layout: posição e tamanho em porcentagem, e o quanto chamam a atenção. */
@@ -87,156 +96,286 @@ interface Props {
 export function SettingsPage({ settings, onChange, error, onReport }: Props) {
   const info = useQuery(api.appInfo);
   const backups = useQuery(api.backupsSize);
-  const [advanced, setAdvanced] = useState(false);
+  const [category, setCategory] = useState<Category>("general");
 
   return (
-    <Page title={t("Configurações")}>
-      <Section title={t("Layout")}>
-        <div role="group" aria-label={t("Layout")} className="grid grid-cols-5 gap-3 pb-2">
-          {LAYOUTS.map(([value, label, detail]) => (
+    <Page title={t("Configurações")} wide>
+      <div className="flex max-w-5xl gap-6">
+        <nav aria-label={t("Categorias")} className="sticky top-0 flex w-36 shrink-0 flex-col gap-1 self-start pt-8">
+          {CATEGORIES.map(([value, label]) => (
             <button
               key={value}
               type="button"
-              aria-pressed={settings.layout === value}
-              onClick={() => onChange({ ...settings, layout: value })}
-              className="flex flex-col justify-start text-left"
-            >
-              <Thumbnail layout={value} />
-              <span
-                className={`mt-1.5 border-t-2 pt-1 font-medium ${settings.layout === value ? "border-accent" : "border-transparent text-soft"}`}
-              >
-                {label}
-              </span>
-              <span className="text-sm text-soft">{detail}</span>
-            </button>
-          ))}
-        </div>
-      </Section>
-
-      <Section title={t("Cores")}>
-        <div role="group" aria-label={t("Cores")} className="grid grid-cols-4 gap-3 pb-2">
-          {THEMES.map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={settings.theme === value}
-              onClick={() => onChange({ ...settings, theme: value })}
-              className="text-left"
-            >
-              {/* data-theme aqui faz a amostra usar as cores do próprio tema. */}
-              <span data-theme={value} className="flex h-14 border border-line bg-ground">
-                <span className="mt-auto h-5 flex-1 bg-raised" />
-                <span className="w-4 bg-accent" />
-              </span>
-              <span
-                className={`mt-1.5 block border-t-2 pt-1 ${
-                  settings.theme === value ? "border-accent" : "border-transparent text-soft"
-                }`}
-              >
-                {label}
-              </span>
-            </button>
-          ))}
-        </div>
-      </Section>
-
-      <Section title={t("Capas na biblioteca")}>
-        <div role="group" aria-label={t("Tamanho das capas")} className="flex gap-6 pb-2">
-          {CARD_SIZES.map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={settings.cardSize === value}
-              onClick={() => onChange({ ...settings, cardSize: value })}
-              className={`border-b-2 pb-0.5 ${
-                settings.cardSize === value
-                  ? "border-accent"
-                  : "border-transparent text-soft hover:text-ink"
-              }`}
+              aria-current={category === value ? "page" : undefined}
+              onClick={(e) => {
+                setCategory(value);
+                e.currentTarget.closest("main")?.scrollTo(0, 0);
+              }}
+              className={`control ${category === value ? "control-on" : ""}`}
             >
               {label}
             </button>
           ))}
-        </div>
-        {error && <ErrorText>{error}</ErrorText>}
-      </Section>
+        </nav>
+        <div className="min-w-0 flex-1">
+          {error && (
+            <div className="pt-8">
+              <ErrorText>{error}</ErrorText>
+            </div>
+          )}
+          {/* Só escondida: desmontar perderia o andamento e o resultado de uma importação. */}
+          <div hidden={category !== "general"}>
+            <Section title={t("Idioma")}>
+              <div role="group" aria-label={t("Idioma")} className="flex gap-6 pb-2">
+                {LANGUAGES.map(({ id, name }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    lang={id}
+                    aria-pressed={language === id}
+                    onClick={() => id !== language && setLanguage(id)}
+                    className={`border-b-2 pb-1 ${language === id ? "border-accent" : "border-transparent text-soft"}`}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+            </Section>
 
-      <Section title={t("Idioma")}>
-        <div role="group" aria-label={t("Idioma")} className="flex gap-6 pb-2">
-          {LANGUAGES.map(({ id, name }) => (
-            <button
-              key={id}
-              type="button"
-              lang={id}
-              aria-pressed={language === id}
-              onClick={() => id !== language && setLanguage(id)}
-              className={`border-b-2 pb-1 ${language === id ? "border-accent" : "border-transparent text-soft"}`}
+            <Section title={t("Onde parei?")} hint={t("Ao fechar um jogo, a Arcádia pergunta onde você parou.")}>
+              <label className="flex items-center gap-3 pb-2">
+                <input
+                  type="checkbox"
+                  checked={!settings.noScreenshots}
+                  onChange={(e) => onChange({ ...settings, noScreenshots: !e.target.checked })}
+                />
+                {t("Guardar um print da tela do jogo durante a sessão, só no seu PC")}
+              </label>
+            </Section>
+
+            <Section
+              title={t("Cópia dos saves")}
+              hint={t("Ao fechar um jogo, a Arcádia guarda os saves. Ficam as 5 últimas cópias de cada um.")}
             >
-              {name}
-            </button>
-          ))}
+              <label className="flex items-center gap-3 pb-2">
+                <input
+                  type="checkbox"
+                  checked={!settings.noBackups}
+                  onChange={(e) => onChange({ ...settings, noBackups: !e.target.checked })}
+                />
+                {t("Copiar os saves automaticamente")}
+              </label>
+              <p className="text-sm text-soft">
+                {t("{valor} Saves com mais de 500 MB ficam de fora.", { valor: backups.data === undefined ? t("Medindo") : t("Ocupando {data}.", { data: size(backups.data) }) })}
+              </p>
+            </Section>
+
+            <ImportSection />
+
+            <Section title="Discord">
+              <label className="flex items-center gap-3 pb-2">
+                <input
+                  type="checkbox"
+                  checked={settings.discordStatus}
+                  onChange={(e) => onChange({ ...settings, discordStatus: e.target.checked })}
+                />
+                {t("Mostrar no meu status o jogo aberto pela Arcádia")}
+              </label>
+              <p className="text-sm text-soft">
+                {t("Quem vê o seu perfil vê o nome do jogo e há quanto tempo ele está aberto. O Discord precisa estar aberto neste PC.")}
+              </p>
+            </Section>
+
+            <Section title={t("Atualização")}>
+              <label className="flex items-center gap-3 pb-2">
+                <input
+                  type="checkbox"
+                  checked={!settings.noUpdateCheck}
+                  onChange={(e) => onChange({ ...settings, noUpdateCheck: !e.target.checked })}
+                />
+                {t("Procurar uma versão nova ao abrir a Arcádia")}
+              </label>
+            </Section>
+          </div>
+          {category === "appearance" && (
+            <>
+              <Section title={t("Layout")}>
+                <div role="group" aria-label={t("Layout")} className="grid grid-cols-5 gap-3 pb-2">
+                  {LAYOUTS.map(([value, label, detail]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={settings.layout === value}
+                      onClick={() => onChange({ ...settings, layout: value })}
+                      className="flex flex-col justify-start text-left"
+                    >
+                      <Thumbnail layout={value} />
+                      <span
+                        className={`mt-1.5 border-t-2 pt-1 font-medium ${settings.layout === value ? "border-accent" : "border-transparent text-soft"}`}
+                      >
+                        {label}
+                      </span>
+                      <span className="text-sm text-soft">{detail}</span>
+                    </button>
+                  ))}
+                </div>
+              </Section>
+
+              <Section title={t("Cores")}>
+                <div role="group" aria-label={t("Cores")} className="grid grid-cols-4 gap-3 pb-2">
+                  {THEMES.map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={settings.theme === value}
+                      onClick={() => onChange({ ...settings, theme: value })}
+                      className="text-left"
+                    >
+                      {/* data-theme aqui faz a amostra usar as cores do próprio tema. */}
+                      <span data-theme={value} className="flex h-14 border border-line bg-ground">
+                        <span className="mt-auto h-5 flex-1 bg-raised" />
+                        <span className="w-4 bg-accent" />
+                      </span>
+                      <span
+                        className={`mt-1.5 block border-t-2 pt-1 ${
+                          settings.theme === value ? "border-accent" : "border-transparent text-soft"
+                        }`}
+                      >
+                        {label}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </Section>
+
+              <Section title={t("Capas na biblioteca")}>
+                <div role="group" aria-label={t("Tamanho das capas")} className="flex gap-6 pb-2">
+                  {CARD_SIZES.map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={settings.cardSize === value}
+                      onClick={() => onChange({ ...settings, cardSize: value })}
+                      className={`border-b-2 pb-0.5 ${
+                        settings.cardSize === value
+                          ? "border-accent"
+                          : "border-transparent text-soft hover:text-ink"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </Section>
+            </>
+          )}
+          {category === "help" && (
+            <Section title={t("Ajuda")}>
+              <TextButton onClick={onReport}>{t("Relatar um problema")}</TextButton>
+              {info.data && (
+                <p className="text-narrow pt-2 text-sm text-soft">{t("Arcádia {version}", { version: info.data.version })}</p>
+              )}
+            </Section>
+          )}
+          {category === "advanced" && <Diagnostics info={info} />}
+          {category === "about" && <About info={info} />}
         </div>
-      </Section>
-
-      <Section title={t("Onde parei?")} hint={t("Ao fechar um jogo, a Arcádia pergunta onde você parou.")}>
-        <label className="flex items-center gap-3 pb-2">
-          <input
-            type="checkbox"
-            checked={!settings.noScreenshots}
-            onChange={(e) => onChange({ ...settings, noScreenshots: !e.target.checked })}
-          />
-          {t("Guardar um print da tela do jogo durante a sessão, só no seu PC")}
-        </label>
-      </Section>
-
-      <Section
-        title={t("Cópia dos saves")}
-        hint={t("Ao fechar um jogo, a Arcádia guarda os saves. Ficam as 5 últimas cópias de cada um.")}
-      >
-        <label className="flex items-center gap-3 pb-2">
-          <input
-            type="checkbox"
-            checked={!settings.noBackups}
-            onChange={(e) => onChange({ ...settings, noBackups: !e.target.checked })}
-          />
-          {t("Copiar os saves automaticamente")}
-        </label>
-        <p className="text-sm text-soft">
-          {t("{valor} Saves com mais de 500 MB ficam de fora.", { valor: backups.data === undefined ? t("Medindo") : t("Ocupando {data}.", { data: size(backups.data) }) })}
-        </p>
-      </Section>
-
-      <Section title={t("Atualização")}>
-        <label className="flex items-center gap-3 pb-2">
-          <input
-            type="checkbox"
-            checked={!settings.noUpdateCheck}
-            onChange={(e) => onChange({ ...settings, noUpdateCheck: !e.target.checked })}
-          />
-          {t("Procurar uma versão nova ao abrir a Arcádia")}
-        </label>
-      </Section>
-
-      <Section title={t("Ajuda")}>
-        <TextButton onClick={onReport}>{t("Relatar um problema")}</TextButton>
-        {info.data && (
-          <p className="text-narrow pt-2 text-sm text-soft">{t("Arcádia {version}", { version: info.data.version })}</p>
-        )}
-      </Section>
-
-      <Section title={t("Avançado")} hint={t("Para descobrir por que algo não funciona.")}>
-        <TextButton open={advanced} onClick={() => setAdvanced(!advanced)}>
-          {advanced ? t("Esconder o diagnóstico") : t("Mostrar o diagnóstico")}
-        </TextButton>
-      </Section>
-      {advanced && <Diagnostics />}
+      </div>
     </Page>
   );
 }
 
+const DOCUMENTS: [ProjectDocument, string][] = [
+  ["privacy", t("Política de privacidade")],
+  ["trademarks", t("Nome e ícone")],
+  ["license", t("Licença (GPL-3.0)")],
+];
+
+/** Quem responde pela Arcádia e os documentos do projeto. */
+function About({ info }: { info: ReturnType<typeof useQuery<AppInfo>> }) {
+  const [failure, setFailure] = useState<string>();
+
+  function open(document: ProjectDocument) {
+    api.openDocument(document, language === "pt").then(
+      () => setFailure(undefined),
+      (e) => setFailure(String(e)),
+    );
+  }
+
+  return (
+    <Section title={t("Sobre")}>
+      {info.data && <p>{t("Arcádia {version}", { version: info.data.version })}</p>}
+      <p className="pb-3 text-sm text-soft">
+        {t("Copyright © 2026 Collombaro. Software livre, sem vínculo com as lojas.")}
+      </p>
+      <div className="flex flex-wrap gap-x-6 gap-y-2 pb-2">
+        {DOCUMENTS.map(([document, label]) => (
+          <TextButton key={document} onClick={() => open(document)}>
+            {label}
+          </TextButton>
+        ))}
+      </div>
+      <p className="text-sm text-soft">
+        {t("Os documentos abrem no navegador. Os avisos de terceiros ficam na pasta onde a Arcádia está instalada.")}
+      </p>
+      {failure && <ErrorText>{failure}</ErrorText>}
+    </Section>
+  );
+}
+
+const SOURCES: [ImportSource, string][] = [
+  ["steam", "Steam"],
+  ["galaxy", "GOG Galaxy"],
+  ["playnite", "Playnite"],
+];
+
+/** Traz coleções, favoritos e ocultos de onde a pessoa já os tinha. */
+function ImportSection() {
+  const [busy, setBusy] = useState<ImportSource>();
+  const [done, setDone] = useState<Imported>();
+  const [failure, setFailure] = useState<string>();
+
+  function bring(source: ImportSource) {
+    setBusy(source);
+    setDone(undefined);
+    setFailure(undefined);
+    api
+      .importLibrary(source)
+      .then(
+        (result) => setDone(result ?? undefined),
+        (e) => setFailure(String(e)),
+      )
+      .finally(() => setBusy(undefined));
+  }
+
+  return (
+    <Section
+      title={t("Trazer de outro programa")}
+      hint={t("Coleções, favoritos e ocultos, com horas e notas quando o programa tem. Nada do que você já marcou é desfeito.")}
+    >
+      <div className="flex flex-wrap gap-x-6 gap-y-2 pb-2">
+        {SOURCES.map(([source, name]) => (
+          <TextButton key={source} disabled={busy !== undefined} onClick={() => bring(source)}>
+            {busy === source ? t("Trazendo") : name}
+          </TextButton>
+        ))}
+      </div>
+      <p className="text-sm text-soft">
+        {t("Para o Playnite, exporte a biblioteca em CSV com a extensão Library Exporter Advanced e escolha o arquivo.")}
+      </p>
+      {done && (
+        <p role="status" className="pt-2 text-sm">
+          {t("{found} jogos reconhecidos. Novos: {favorites} favoritos, {hidden} ocultos, {notes} notas e horas em {hours} jogos. Coleções: {collections}.", { ...done })}
+          {done.missing > 0 && ` ${t("Fora da sua biblioteca: {missing}.", { missing: done.missing })}`}
+        </p>
+      )}
+      {failure && <ErrorText>{failure}</ErrorText>}
+    </Section>
+  );
+}
+
 /** Programas das lojas, logins, erros e dados. */
-function Diagnostics() {
-  const info = useQuery(api.appInfo);
+function Diagnostics({ info }: { info: ReturnType<typeof useQuery<AppInfo>> }) {
   const tools = useQuery(api.checkTools);
   const vault = useQuery(api.checkCredentials);
   const [folderError, setFolderError] = useState<string>();

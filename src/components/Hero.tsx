@@ -13,13 +13,15 @@ import { CoverPicker } from "./CoverPicker";
 import { CancelQuestion, Drives } from "./Drives";
 import { ManageWindow, type Section } from "./ManageWindow";
 import { MemoryPanel } from "./MemoryPanel";
+import { ModsPanel } from "./ModsPanel";
 import { Menu, type MenuItem } from "./Menu";
+import { NewsPanel } from "./NewsPanel";
 import { ErrorText, Fixable, TextButton } from "./Page";
 import { RequirementsPanel } from "./RequirementsPanel";
 import { Versions } from "./Versions";
 
 /** O que abre embaixo do destaque. Só um por vez. */
-type Panel = "achievements" | "requirements";
+type Panel = "achievements" | "mods" | "news" | "requirements";
 
 /** As lojas que informam conquistas. */
 const ACHIEVEMENTS = new Set<Store>(["steam", "gog", "epic"]);
@@ -155,6 +157,7 @@ export function Hero({ game, store, revision, onJoined, onBack, stacked }: Props
 
   const more: MenuItem[] = [
     { label: t("Requisitos"), run: () => toggle("requirements") },
+    ...(isInstalled(game) ? [{ label: "Mods", run: () => toggle("mods") }] : []),
     ...(dlcs.length ? [{ label: t("Conteúdo adicional ({length})", { length: dlcs.length }), run: () => setManaging("extras") }] : []),
     { label: t("Escrever uma nota"), run: () => setWriting(true) },
     { label: t("Trocar capa"), run: () => setCovering(true) },
@@ -213,6 +216,11 @@ export function Hero({ game, store, revision, onJoined, onBack, stacked }: Props
                 {t("Conquistas")}
               </TextButton>
             )}
+            {isInstalled(game) && (
+              <TextButton open={panel === "news"} onClick={() => toggle("news")}>
+                {t("O que mudou")}
+              </TextButton>
+            )}
             <TextButton onClick={() => setManaging("install")}>{t("Gerenciar")}</TextButton>
             <Menu label={t("Mais")} items={more} />
           </div>
@@ -255,6 +263,17 @@ export function Hero({ game, store, revision, onJoined, onBack, stacked }: Props
       <DlcWarning dlcs={dlcs} playStores={target.copies.map((c) => c.store)} />
       {panel === "achievements" && (
         <AchievementsPanel group={game.id} store={store} revision={revision} onClose={() => setPanel(undefined)} />
+      )}
+      {panel === "mods" && <ModsPanel key={game.id} group={game.id} onClose={() => setPanel(undefined)} />}
+      {panel === "news" && (
+        <NewsPanel
+          key={game.id}
+          group={game.id}
+          title={game.title}
+          store={action.target?.store ?? store}
+          lastPlayedAt={game.lastPlayedAt}
+          onClose={() => setPanel(undefined)}
+        />
       )}
       {panel === "requirements" && (
         <RequirementsPanel group={game.id} store={action.target?.store ?? store} onClose={() => setPanel(undefined)} />
