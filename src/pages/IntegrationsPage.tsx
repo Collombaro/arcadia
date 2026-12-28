@@ -2,6 +2,7 @@ import { useCallback, useEffect } from "react";
 import { ErrorText, Page, Section, TextButton } from "../components/Page";
 import { ManualSection } from "../components/ManualSection";
 import { StoreRow } from "../components/StoreRow";
+import { UnofficialNotice } from "../components/UnofficialNotice";
 import { MetadataSection } from "../components/MetadataSection";
 import { api, type LibrarySummary } from "../lib/api";
 import { day } from "../lib/format";
@@ -46,6 +47,7 @@ export function IntegrationsPage({ summary, error, revision }: Props) {
           title={t("Disponíveis")}
           hint={t("Clique em Conectar e entre na sua conta na página da própria loja. A Arcádia nunca vê a sua senha.")}
         >
+          <UnofficialNotice />
           {available.map((status) => (
             <StoreRow key={status.store} status={status} />
           ))}
