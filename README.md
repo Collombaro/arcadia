@@ -97,6 +97,6 @@ Arcádia has no telemetry. See the [privacy policy](PRIVACY.md) for everything i
 
 ## License
 
-GPLv3 or later. See [LICENSE](LICENSE). The store tools that ship with the app, such as [Legendary](https://github.com/legendary-gl/legendary), [gogdl](https://github.com/Heroic-Games-Launcher/heroic-gogdl) and [Nile](https://github.com/imLinguin/nile), are separate projects with their own licenses.
+GPLv3 or later. See [LICENSE](LICENSE). The store tools that ship with the app, such as [Legendary](https://github.com/legendary-gl/legendary), [gogdl](https://github.com/Heroic-Games-Launcher/heroic-gogdl) and [Nile](https://github.com/imLinguin/nile), are separate projects with their own licenses. The installation puts the license in `LICENSE.txt` and the third-party notices, with the source code of each tool, in `THIRD-PARTY-NOTICES.txt` inside the app folder.
 
 Copyright © 2026 Collombaro. The names "Arcádia" and "Arcadia" and the icon are not covered by the license: a modified version needs its own. See [authorship, name and icon](TRADEMARKS.md).

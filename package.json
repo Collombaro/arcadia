@@ -12,7 +12,7 @@
     "build:dev-app": "tauri build --features dev --config src-tauri/tauri.dev-build.conf.json",
     "build:clean-app": "tauri build --features clean --config src-tauri/tauri.clean-build.conf.json",
     "build:teste": "node scripts/build-teste.mjs",
-    "sidecars": "node scripts/fetch-sidecars.mjs",
+    "sidecars": "node scripts/fetch-sidecars.mjs && node scripts/third-party-notices.mjs",
     "test": "npm run sidecars && cargo test --manifest-path src-tauri/Cargo.toml",
     "verificar": "node scripts/verificar.mjs"
   },
