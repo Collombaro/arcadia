@@ -54,6 +54,7 @@
       "icons/icon.ico"
     ],
     "publisher": "Collombaro",
+    "copyright": "Copyright © 2026 Collombaro",
     "category": "Game",
     "shortDescription": "Hub de bibliotecas de jogos",
     "externalBin": [

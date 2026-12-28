@@ -1,3 +1,5 @@
+// Copyright © 2026 Collombaro. GPL-3.0-or-later, com termos adicionais em TRADEMARKS.md.
+
 mod achievements;
 mod backup;
 mod commands;
