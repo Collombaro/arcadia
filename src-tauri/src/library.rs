@@ -328,10 +328,9 @@ const VERSIONS_OF: &str = "
                        (SELECT coalesce(sum(unixepoch(p.ended_at) - unixepoch(p.started_at)), 0) / 60
                           FROM play_sessions p WHERE p.copy_id = c.id), 0),
                    iif(c.outside_minutes = 0, 0, c.outside_minutes
-                       + iif(c.store <> 'steam' OR c.imported_minutes = 0,
-                           (SELECT coalesce(sum(unixepoch(p.ended_at) - unixepoch(p.started_at)), 0) / 60
-                              FROM play_sessions p
-                             WHERE p.copy_id = c.id AND p.started_at >= c.outside_at), 0)))), 0)
+                       + (SELECT coalesce(sum(unixepoch(p.ended_at) - unixepoch(p.started_at)), 0) / 60
+                            FROM play_sessions p
+                           WHERE p.copy_id = c.id AND p.started_at >= c.outside_at)))), 0)
               FROM copies c WHERE c.game_id = g.id AND {here}) AS played_minutes,
            (SELECT coalesce(max(c.installed), 0) FROM copies c
              WHERE c.game_id = g.id AND {here}) AS installed,

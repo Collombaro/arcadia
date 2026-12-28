@@ -266,7 +266,14 @@ export function Hero({ game, store, revision, onJoined, onBack, stacked }: Props
       )}
       {panel === "mods" && <ModsPanel key={game.id} group={game.id} onClose={() => setPanel(undefined)} />}
       {panel === "news" && (
-        <NewsPanel key={game.id} group={game.id} lastPlayedAt={game.lastPlayedAt} onClose={() => setPanel(undefined)} />
+        <NewsPanel
+          key={game.id}
+          group={game.id}
+          title={game.title}
+          store={action.target?.store ?? store}
+          lastPlayedAt={game.lastPlayedAt}
+          onClose={() => setPanel(undefined)}
+        />
       )}
       {panel === "requirements" && (
         <RequirementsPanel group={game.id} store={action.target?.store ?? store} onClose={() => setPanel(undefined)} />

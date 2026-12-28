@@ -607,6 +607,28 @@ mod tests {
     }
 
     #[test]
+    fn sessions_after_the_import_count_on_steam_too() {
+        let (_dir, db) = library();
+        let mut conn = db.lock();
+        let entry = Entry {
+            id: Some((Store::Steam, "504230".into())),
+            minutes: vec![(Some(Store::Steam), 160)],
+            ..Entry::default()
+        };
+        apply(&mut conn, vec![entry]).unwrap();
+        conn.execute_batch(
+            "INSERT INTO play_sessions (copy_id, started_at, ended_at)
+                 VALUES (1, '2999-01-01 10:00:00', '2999-01-01 10:30:00');",
+        )
+        .unwrap();
+        assert_eq!(minutes(&conn, 1), 190);
+        // O total da Steam já inclui a sessão: ela não soma duas vezes.
+        conn.execute("UPDATE copies SET imported_minutes = 200 WHERE id = 1", [])
+            .unwrap();
+        assert_eq!(minutes(&conn, 1), 200);
+    }
+
+    #[test]
     fn importing_twice_changes_nothing_more() {
         let (_dir, db) = library();
         let mut conn = db.lock();
