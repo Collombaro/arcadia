@@ -1,3 +1,5 @@
+// Copyright © 2026 Collombaro. GPL-3.0-or-later, com termos adicionais em TRADEMARKS.md.
+
 import React from "react";
 import ReactDOM from "react-dom/client";
 import "@fontsource-variable/archivo/wdth.css";
