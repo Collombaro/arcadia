@@ -629,6 +629,25 @@ mod tests {
     }
 
     #[test]
+    fn a_session_open_during_the_import_counts_from_then_on() {
+        let (_dir, db) = library();
+        let mut conn = db.lock();
+        let entry = Entry {
+            id: Some((Store::Gog, "77".into())),
+            minutes: vec![(Some(Store::Gog), 160)],
+            ..Entry::default()
+        };
+        apply(&mut conn, vec![entry]).unwrap();
+        conn.execute_batch(
+            "UPDATE copies SET outside_at = '2999-01-01 10:30:00' WHERE id = 2;
+             INSERT INTO play_sessions (copy_id, started_at, ended_at)
+                 VALUES (2, '2999-01-01 10:00:00', '2999-01-01 11:00:00');",
+        )
+        .unwrap();
+        assert_eq!(minutes(&conn, 2), 190);
+    }
+
+    #[test]
     fn importing_twice_changes_nothing_more() {
         let (_dir, db) = library();
         let mut conn = db.lock();
