@@ -198,6 +198,7 @@ export interface Comparison {
   page: boolean;
 }
 
+export type ProjectDocument = "privacy" | "trademarks" | "license";
 export type ImportSource = "steam" | "galaxy" | "playnite";
 
 /** O que uma importação trouxe. */
@@ -693,6 +694,8 @@ export const api = {
   checkTools: () => invoke<ToolStatus[]>("check_tools"),
   checkCredentials: () => invoke<void>("check_credentials"),
   openDataFolder: () => invoke<void>("open_data_folder"),
+  openDocument: (document: ProjectDocument, portuguese: boolean) =>
+    invoke<void>("open_document", { document, portuguese }),
   detectStores: () => invoke<FoundStore[]>("detect_stores"),
   detectSteam: () => invoke<{ id: string; name: string } | null>("detect_steam"),
   openSteamKeyPage: () => invoke<void>("open_steam_key_page"),
