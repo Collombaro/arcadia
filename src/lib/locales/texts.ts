@@ -62,6 +62,7 @@ export const TEXTS: [string, string, string][] = [
   ["Português do Brasil: {portuguese}", "Brazilian Portuguese: {portuguese}", "Portugués de Brasil: {portuguese}"],
   ["Conferindo", "Checking", "Comprobando"],
   ["Conectar", "Connect", "Conectar"],
+  ["A Arcádia é um projeto independente, sem vínculo com as lojas. A conexão usa métodos não oficiais, que a loja pode bloquear a qualquer momento e que os termos dela podem não permitir, com risco para a sua conta. O programa é gratuito e fornecido sem garantia. Guarde cópia dos saves que você não pode perder.", "Arcádia is an independent project, not affiliated with the stores. The connection uses unofficial methods, which a store may block at any time and which its terms may not allow, putting your account at risk. The program is free and comes with no warranty. Keep a copy of any saves you cannot afford to lose.", "Arcádia es un proyecto independiente, sin vínculo con las tiendas. La conexión usa métodos no oficiales, que una tienda puede bloquear en cualquier momento y que sus condiciones pueden no permitir, con riesgo para tu cuenta. El programa es gratuito y se ofrece sin garantía. Guarda una copia de las partidas que no puedas perder."],
   ["Cancelar", "Cancel", "Cancelar"],
   ["Não foi possível carregar mais jogos: {error}", "Couldn't load more games: {error}", "No se pudieron cargar más juegos: {error}"],
   ["Trocar capa", "Change cover", "Cambiar portada"],

@@ -3,6 +3,7 @@ import { EpicForm } from "../components/EpicForm";
 import { ErrorText, TextButton } from "../components/Page";
 import { SteamForm } from "../components/SteamForm";
 import { ALTERNATIVE, LoginControls, StoreRow } from "../components/StoreRow";
+import { UnofficialNotice } from "../components/UnofficialNotice";
 import { api, type FoundStore, type LibrarySummary, type Store, type StoreStatus } from "../lib/api";
 import { t } from "../lib/i18n";
 import { STORE_NAME } from "../lib/stores";
@@ -104,6 +105,7 @@ function ConnectStep(props: {
             : t("Ela tem {installed} jogos instalados aqui.", { installed })) + " "}
         {t("O login é na página da própria loja. A Arcádia nunca vê a sua senha.")}
       </p>
+      <UnofficialNotice />
       {!form && (
         <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2">
           <button type="button" onClick={connect} disabled={busy} className={PRIMARY}>
@@ -141,6 +143,7 @@ function LastStep(props: {
           ? t("Conecte só as que você usa. Cada uma vira uma aba, e os jogos de todas aparecem juntos.")
           : t("Dá para conectar mesmo sem o programa dela neste PC, agora ou depois, em Integrações.")}
       </p>
+      <UnofficialNotice />
       <div className="mt-8 border-t border-line pt-4">
         {props.others.map((status) => (
           <StoreRow key={status.store} status={status} prominent={!connected} />
