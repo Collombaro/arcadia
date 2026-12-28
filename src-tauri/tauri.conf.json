@@ -61,6 +61,10 @@
       "binaries/gogdl",
       "binaries/nile"
     ],
+    "resources": {
+      "../LICENSE": "LICENSE.txt",
+      "notices/THIRD-PARTY-NOTICES.txt": "THIRD-PARTY-NOTICES.txt"
+    },
     "windows": {
       "nsis": {
         "installMode": "currentUser",

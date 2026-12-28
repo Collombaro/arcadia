@@ -23,3 +23,6 @@ dist-ssr
 *.sln
 *.sw?
 *.tsbuildinfo
+
+# Gerado por scripts/third-party-notices.mjs
+src-tauri/notices/
