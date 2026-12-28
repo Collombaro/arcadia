@@ -8,7 +8,7 @@ Last updated: December 28, 2026.
 
 ## Who is responsible
 
-Arcádia is a personal, non-profit project maintained by [Collombaro](https://github.com/Collombaro), in Brazil. For privacy matters, write to **[E-MAIL DO PROJETO]**.
+Arcádia is a personal, non-profit project maintained by [Collombaro](https://github.com/Collombaro), in Brazil. For privacy matters, write to [procollombaro@gmail.com](mailto:procollombaro@gmail.com).
 
 ## What leaves your computer
 
@@ -51,4 +51,4 @@ Disconnect a store in **Integrations** to remove its sign-in. Uninstall Arcádia
 
 ## Contact
 
-Write to **[E-MAIL DO PROJETO]**, or use **Report a problem** in the app. For matters without personal data there are also [issues](../../issues), which are public.
+Write to [procollombaro@gmail.com](mailto:procollombaro@gmail.com), or use **Report a problem** in the app. For matters without personal data there are also [issues](../../issues), which are public.

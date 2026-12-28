@@ -8,7 +8,7 @@ A Arcádia não tem contas próprias, anúncios nem telemetria. Sua biblioteca, 
 
 ## Quem responde
 
-A Arcádia é um projeto pessoal, sem fins lucrativos, mantido por [Collombaro](https://github.com/Collombaro), no Brasil. Para assuntos de privacidade, escreva para **[E-MAIL DO PROJETO]**.
+A Arcádia é um projeto pessoal, sem fins lucrativos, mantido por [Collombaro](https://github.com/Collombaro), no Brasil. Para assuntos de privacidade, escreva para [procollombaro@gmail.com](mailto:procollombaro@gmail.com).
 
 ## O que sai do seu computador
 
@@ -51,4 +51,4 @@ Desconecte uma loja em **Integrações** para remover o login dela. Desinstale a
 
 ## Contato
 
-Escreva para **[E-MAIL DO PROJETO]** ou use **Relatar um problema** no app. Para assuntos sem dados pessoais, há também as [issues](../../issues), que são públicas.
+Escreva para [procollombaro@gmail.com](mailto:procollombaro@gmail.com) ou use **Relatar um problema** no app. Para assuntos sem dados pessoais, há também as [issues](../../issues), que são públicas.
