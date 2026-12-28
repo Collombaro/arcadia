@@ -77,6 +77,36 @@ pub fn open_release_notes(app: AppHandle) -> Result<()> {
     Ok(())
 }
 
+/// Onde fica cada documento do "Sobre". `None` para um nome que não existe.
+fn document_page(document: &str, portuguese: bool) -> Option<String> {
+    let file = match (document, portuguese) {
+        ("privacy", true) => "PRIVACY.pt-BR.md",
+        ("privacy", false) => "PRIVACY.md",
+        ("trademarks", true) => "TRADEMARKS.pt-BR.md",
+        ("trademarks", false) => "TRADEMARKS.md",
+        ("license", _) => "LICENSE",
+        _ => return None,
+    };
+    // A Arcádia Teste anda na frente da versão lançada, que é a que está na main.
+    let branch = if cfg!(feature = "clean") {
+        "develop"
+    } else {
+        "main"
+    };
+    Some(format!(
+        "https://github.com/Collombaro/arcadia/blob/{branch}/{file}"
+    ))
+}
+
+/// Abre um documento do projeto no navegador. A interface só escolhe entre os da lista.
+#[tauri::command]
+pub fn open_document(app: AppHandle, document: String, portuguese: bool) -> Result<()> {
+    match document_page(&document, portuguese) {
+        Some(page) => Ok(app.opener().open_url(page, None::<&str>)?),
+        None => Ok(()),
+    }
+}
+
 #[derive(Serialize)]
 pub struct StoreStatus {
     #[serde(flatten)]
@@ -945,4 +975,27 @@ pub fn sync_library(app: AppHandle, store: Option<Store>) {
 #[tauri::command(async)]
 pub fn open_steam_downloads(app: AppHandle) -> Result<()> {
     install::open_steam_downloads(&app)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn about_links_only_open_project_documents() {
+        let page = |document, portuguese| document_page(document, portuguese);
+        assert!(
+            page("privacy", true)
+                .unwrap()
+                .ends_with("/PRIVACY.pt-BR.md")
+        );
+        assert!(page("privacy", false).unwrap().ends_with("/PRIVACY.md"));
+        assert!(
+            page("trademarks", true)
+                .unwrap()
+                .ends_with("/TRADEMARKS.pt-BR.md")
+        );
+        assert!(page("license", false).unwrap().ends_with("/LICENSE"));
+        assert_eq!(page("../../segredo", true), None);
+    }
 }

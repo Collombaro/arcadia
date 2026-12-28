@@ -239,6 +239,7 @@ pub fn run() {
             commands::check_tools,
             commands::check_credentials,
             commands::open_data_folder,
+            commands::open_document,
             commands::detect_steam,
             commands::connect_steam,
             commands::open_epic_login,

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ErrorText, Page, Row, Section, TextButton } from "../components/Page";
-import { api, type AppInfo, type CardSize, type Imported, type ImportSource, type Layout, type Settings, type Theme } from "../lib/api";
+import { api, type AppInfo, type CardSize, type Imported, type ImportSource, type Layout, type ProjectDocument, type Settings, type Theme } from "../lib/api";
 import { size } from "../lib/format";
 import { STORE_NAME } from "../lib/stores";
 import { useQuery } from "../lib/useQuery";
@@ -25,12 +25,13 @@ const CARD_SIZES: [CardSize, string][] = [
   ["large", t("Grandes")],
 ];
 
-type Category = "general" | "appearance" | "help" | "advanced";
+type Category = "general" | "appearance" | "help" | "advanced" | "about";
 const CATEGORIES: [Category, string][] = [
   ["general", t("Geral")],
   ["appearance", t("Aparência")],
   ["help", t("Ajuda")],
   ["advanced", t("Avançado")],
+  ["about", t("Sobre")],
 ];
 
 /** Os blocos de cada layout: posição e tamanho em porcentagem, e o quanto chamam a atenção. */
@@ -277,9 +278,48 @@ export function SettingsPage({ settings, onChange, error, onReport }: Props) {
             </Section>
           )}
           {category === "advanced" && <Diagnostics info={info} />}
+          {category === "about" && <About info={info} />}
         </div>
       </div>
     </Page>
+  );
+}
+
+const DOCUMENTS: [ProjectDocument, string][] = [
+  ["privacy", t("Política de privacidade")],
+  ["trademarks", t("Nome e ícone")],
+  ["license", t("Licença (GPL-3.0)")],
+];
+
+/** Quem responde pela Arcádia e os documentos do projeto. */
+function About({ info }: { info: ReturnType<typeof useQuery<AppInfo>> }) {
+  const [failure, setFailure] = useState<string>();
+
+  function open(document: ProjectDocument) {
+    api.openDocument(document, language === "pt").then(
+      () => setFailure(undefined),
+      (e) => setFailure(String(e)),
+    );
+  }
+
+  return (
+    <Section title={t("Sobre")}>
+      {info.data && <p>{t("Arcádia {version}", { version: info.data.version })}</p>}
+      <p className="pb-3 text-sm text-soft">
+        {t("Copyright © 2026 Collombaro. Software livre, sem vínculo com as lojas.")}
+      </p>
+      <div className="flex flex-wrap gap-x-6 gap-y-2 pb-2">
+        {DOCUMENTS.map(([document, label]) => (
+          <TextButton key={document} onClick={() => open(document)}>
+            {label}
+          </TextButton>
+        ))}
+      </div>
+      <p className="text-sm text-soft">
+        {t("Os documentos abrem no navegador. Os avisos de terceiros ficam na pasta onde a Arcádia está instalada.")}
+      </p>
+      {failure && <ErrorText>{failure}</ErrorText>}
+    </Section>
   );
 }
 
