@@ -25,7 +25,7 @@
       "fill": ["#ffffff", "#eef8fd 49%", "#d5ebf6 50%", "#e9f7fe"], "line": "#7fb0c9", "radius": 7,
       "shadow": [{ "spread": 1, "color": "#ffffffc0", "inset": true }, { "y": 1, "blur": 2, "color": "#06436626" }]
     },
-    "selected": { "fill": ["#4db4e6", "#1c87c2 49%", "#0b6ba3 50%", "#1b7fb5"], "ink": "#ffffff" },
+    "selected": { "fill": ["#2f8fc6", "#1572aa 49%", "#0b6ba3 50%", "#1b7fb5"], "ink": "#ffffff" },
     "button": {
       "fill": ["#8fd45c", "#4b9e26 49%", "#2f800f 50%", "#4a9c22 88%", "#74c342"], "line": "#286b0d", "radius": 24, "ink": "#ffffff",
       "textShadow": { "y": 1, "blur": 2, "color": "#133c04b0" },
