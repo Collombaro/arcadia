@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "name": "Frutiger Aero",
+  "base": "light",
+  "colors": {
+    "ground": "#bfe8fb", "panel": "#ffffff99", "raised": "#ffffffb0", "line": "#0b5c8a40", "edge": "#3f7694",
+    "ink": "#08293f", "soft": "#2b5168", "accent": "#3b8c17", "onAccent": "#ffffff", "danger": "#a3160f"
+  },
+  "font": "segoe",
+  "scene": "meadow",
+  "inset": 16,
+  "title": { "weight": 400, "stretch": 100, "glow": { "blur": 14, "color": "#ffffffd9" } },
+  "surfaces": {
+    "bar": { "fill": ["#ffffffe0", "#ffffff9e 49%", "#d4effb96 50%", "#eefaffc4"], "line": "#ffffffd0" },
+    "panel": {
+      "fill": ["#ffffffe6", "#ffffffc7 56px", "#e2f5fdb8 57px", "#f4fcffd1"], "line": "#ffffffe0", "radius": 14,
+      "shadow": [{ "y": 10, "blur": 28, "color": "#06436642" }, { "y": 1, "color": "#ffffff", "inset": true }]
+    },
+    "sheet": { "fill": ["#f6fcffd6", "#ffffffd1"], "line": "#ffffffd0", "radius": 14, "shadow": [{ "y": 10, "blur": 28, "color": "#06436633" }] },
+    "popover": {
+      "fill": ["#ffffffd1", "#eefaffbf"], "line": "#ffffff", "radius": 10, "blur": 18,
+      "shadow": [{ "y": 12, "blur": 34, "color": "#04344f5c" }, { "spread": 1, "color": "#0b5c8a45" }]
+    },
+    "control": {
+      "fill": ["#ffffff", "#eef8fd 49%", "#d5ebf6 50%", "#e9f7fe"], "line": "#7fb0c9", "radius": 7,
+      "shadow": [{ "spread": 1, "color": "#ffffffc0", "inset": true }, { "y": 1, "blur": 2, "color": "#06436626" }]
+    },
+    "selected": { "fill": ["#4db4e6", "#1c87c2 49%", "#0b6ba3 50%", "#1b7fb5"], "ink": "#ffffff" },
+    "button": {
+      "fill": ["#8fd45c", "#4b9e26 49%", "#2f800f 50%", "#4a9c22 88%", "#74c342"], "line": "#286b0d", "radius": 24, "ink": "#ffffff",
+      "textShadow": { "y": 1, "blur": 2, "color": "#133c04b0" },
+      "shadow": [{ "y": 1, "color": "#ffffffb8", "inset": true }, { "spread": 1, "color": "#ffffff40", "inset": true }, { "y": 3, "blur": 8, "color": "#143f0459" }]
+    },
+    "field": { "fill": ["#ffffffd9"], "line": "#7fb0c9", "radius": 16, "shadow": [{ "y": 2, "blur": 4, "color": "#06436633", "inset": true }] },
+    "tab": { "fill": ["#ffffff", "#ffffff7a 49%", "#c9ebfa8a 50%", "#ffffffd6"], "line": "#7fb9d6", "radius": 7, "mark": null, "shadow": [{ "y": 1, "blur": 4, "color": "#0643662e" }] },
+    "cover": {
+      "radius": 8,
+      "shadow": [{ "y": 4, "blur": 12, "color": "#052f4866" }, { "spread": 1, "color": "#ffffff73", "inset": true }, { "y": 1, "color": "#ffffffb0", "inset": true }]
+    }
+  }
+}
