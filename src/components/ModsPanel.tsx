@@ -25,7 +25,7 @@ export function ModsPanel({ group, onClose }: { group: number; onClose: () => vo
     mod.instance ? `${SOURCE[mod.source]}, ${mod.instance}` : SOURCE[mod.source];
   const headings = [...new Set(shown?.map(heading))];
   return (
-    <section aria-label="Mods" className="px-8 pt-5">
+    <section aria-label="Mods" className="px-gutter pt-5">
       <div className="flex items-baseline justify-between gap-6">
         <h2 className="font-semibold">
           Mods <span className="text-narrow font-normal text-soft">{data?.length || ""}</span>

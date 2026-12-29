@@ -31,7 +31,7 @@ export function NotePrompt() {
 
   return (
     <form
-      className="flex flex-wrap items-baseline gap-x-5 gap-y-2 border-t border-line bg-panel px-8 py-3"
+      className="flex flex-wrap items-baseline gap-x-5 gap-y-2 strip border-t border-line px-8 py-3"
       onSubmit={(e) => {
         e.preventDefault();
         if (note.trim()) finish(api.addNote(session.versionId, note));

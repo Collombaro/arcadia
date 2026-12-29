@@ -46,9 +46,11 @@ export function GameList({ first, loadPage, selected, store, remaining, onSelect
               }`}
             >
               {game.coverUrl ? (
-                <Art url={game.coverUrl} size="cover" title="" className="h-12 w-8 shrink-0" />
+                <span className="cover h-12 w-8 shrink-0">
+                  <Art url={game.coverUrl} size="cover" title="" className="size-full" />
+                </span>
               ) : (
-                <span aria-hidden="true" className="title-wide grid h-12 w-8 shrink-0 place-items-center bg-line text-soft">
+                <span aria-hidden="true" className="cover title-wide grid h-12 w-8 shrink-0 place-items-center bg-line text-soft">
                   {game.title[0]}
                 </span>
               )}

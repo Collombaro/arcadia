@@ -20,7 +20,7 @@ export function RequirementsPanel({ group, store, onClose }: { group: number; st
   const short = data?.lines.some((line) => line.minimumVerdict === "short");
   const met = data?.lines.some((line) => line.minimumVerdict === "ok");
   return (
-    <section aria-label={t("Requisitos")} className="px-8 pt-5">
+    <section aria-label={t("Requisitos")} className="px-gutter pt-5">
       <div className="flex items-baseline justify-between gap-6">
         <h2 className="font-semibold">{t("Requisitos")}</h2>
         <TextButton onClick={onClose}>{t("Fechar")}</TextButton>

@@ -73,6 +73,7 @@
   --cover-radius: 0px;
   --cover-shadow: none;
   --cover-edge: none;
+  --cover-clip: visible;
   --control-inside: #2b2e32;
   --control-hover: #2b2e32;
   --sheet-divider: 1px solid #3b3f45;
@@ -167,8 +168,25 @@ html {
   border-radius: var(--control-radius);
 }
 
+/* O vidro da aba ativa, atrás do texto e sem mudar o tamanho dela. Quem usa define
+   `--tab-inset`, a distância do topo e da base. */
+@utility tab-glass {
+  position: relative;
+  isolation: isolate;
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: var(--tab-inset) -4px;
+    background: var(--tab-fill) border-box;
+    border: var(--tab-border);
+    border-radius: var(--tab-radius);
+    box-shadow: var(--tab-shadow);
+    pointer-events: none;
+  }
+}
+
 /* Filtros e escolhas: todos da mesma altura. O ligado fica cheio.
-   `--control` é o fundo que uma janela troca para ele não sumir nela.
    `control-on` e `control-open` vêm depois no CSS gerado, e por isso vencem. */
 @utility control {
   display: inline-flex;
@@ -177,7 +195,7 @@ html {
   height: 2rem;
   padding-inline: 0.625rem;
   white-space: nowrap;
-  background: var(--control, var(--control-fill)) border-box;
+  background: var(--control-fill) border-box;
   border: var(--control-border);
   border-radius: var(--control-radius);
   box-shadow: var(--control-shadow);
@@ -260,7 +278,8 @@ html {
   &::placeholder {
     color: var(--soft);
   }
-  &:focus {
+  /* `focus-within`: a busca do topo é um rótulo em volta do campo. */
+  &:focus-within {
     border-bottom-color: var(--ink);
     background: var(--field-fill, var(--field-focus, var(--field-place))) border-box;
   }
@@ -268,7 +287,7 @@ html {
 /* Imagem de jogo. As sombras de dentro vão por cima dela. */
 @utility cover {
   position: relative;
-  overflow: hidden;
+  overflow: var(--cover-clip);
   border-radius: var(--cover-radius);
   box-shadow: var(--cover-shadow);
   &::after {

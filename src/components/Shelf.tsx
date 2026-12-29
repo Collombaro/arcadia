@@ -83,7 +83,7 @@ function Row({ heading, games, selected, store, onSelect }: RowProps) {
 
   return (
     <section className="mt-9">
-      <div className="flex items-center justify-between px-8">
+      <div className="flex items-center justify-between px-gutter">
         {heading}
         {(more.left || more.right) && (
           <div className="flex gap-1">
@@ -96,7 +96,7 @@ function Row({ heading, games, selected, store, onSelect }: RowProps) {
           </div>
         )}
       </div>
-      <ul ref={row} className="mt-3 flex scroll-px-8 gap-3 overflow-x-auto px-8 [scrollbar-width:none]">
+      <ul ref={row} className="mt-3 flex scroll-px-gutter gap-3 overflow-x-auto px-gutter [scrollbar-width:none]">
         {games.map((game) => (
           <li key={game.id} className="w-60 shrink-0">
             <button
@@ -107,7 +107,7 @@ function Row({ heading, games, selected, store, onSelect }: RowProps) {
               aria-pressed={game.id === selected}
               className="group block w-full text-left"
             >
-              <span className="relative block">
+              <span className="cover relative block">
                 <Art url={game.bannerUrl} size="banner" title={game.title} className="aspect-[460/215] w-full text-xl" />
                 <CoverMark game={game} store={store} />
               </span>

@@ -528,7 +528,15 @@ fn derive(vars: &mut BTreeMap<String, String>, surfaces: &Field) {
     let translucent = line.len() == 9 && !line.ends_with("ff");
     let underline = if translucent { var("--edge") } else { line };
 
+    // Cortar muda a reamostragem da imagem: só com canto arredondado.
+    let clip = if var("--cover-radius") == "0px" {
+        "visible"
+    } else {
+        "hidden"
+    };
+
     for (name, value) in [
+        ("--cover-clip", clip.into()),
         ("--control-inside", inside),
         ("--control-hover", hover),
         ("--sheet-divider", divider),
@@ -638,6 +646,7 @@ mod tests {
                 ("--control-hover", "#2b2e32"),
                 ("--sheet-divider", "1px solid #3b3f45"),
                 ("--underline", "#3b3f45"),
+                ("--cover-clip", "visible"),
                 ("--popover-blur", "none"),
             ],
         );
@@ -660,6 +669,7 @@ mod tests {
                 ("--title-glow", "0 0px 14px #ffffffd9"),
                 ("--popover-blur", "blur(18px) saturate(1.4)"),
                 ("--underline", "#3f7694"),
+                ("--cover-clip", "hidden"),
                 ("--sheet-divider", "0 solid #00000000"),
                 ("--cover-shadow", "0 4px 12px 0px #052f4866"),
                 (

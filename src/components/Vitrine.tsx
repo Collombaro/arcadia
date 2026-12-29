@@ -72,7 +72,7 @@ function initial(game: Game) {
 }
 
 /** Um jogo por vez, para usar do sofá com o controle. */
-export function Vitrine({ revision, summary, onExit, chosen, onChoose }: Props) {
+export function Vitrine({ revision, summary, onExit, chosen, onChoose, scene }: Props) {
   const [own, setOwn] = useState<Store | null>(null);
   const store = chosen !== undefined ? chosen : own;
   const [games, setGames] = useState<Game[]>([]);
@@ -392,9 +392,12 @@ export function Vitrine({ revision, summary, onExit, chosen, onChoose }: Props) 
   const far = !!onExit || fullscreen;
   // O painel cobre a esquerda: o jogo vai para o meio do que sobrou.
   const aside = `vitrine-aside ${filtering ? "translate-x-76" : ""}`;
+  // Sem abas nem busca, a folha de cima fica só do tamanho dos botões, à direita.
+  const bare = chosen !== undefined && !search && !active.length;
   return (
-    <div ref={root} tabIndex={-1} className={`flex flex-col overflow-clip bg-ground outline-none ${far ? "text-2xl" : ""} ${far ? "fixed inset-0 z-10" : "relative h-full"}`}>
-      <div className="flex items-baseline justify-between gap-6 px-8 pt-5">
+    // Em tela cheia ela cobre o app, e precisa do próprio fundo; no layout, a cena é a do App.
+    <div ref={root} tabIndex={-1} className={`flex flex-col overflow-clip outline-none ${far ? `fixed inset-0 z-10 bg-ground text-2xl ${scene ? `scene-${scene}` : ""}` : "relative h-full"}`}>
+      <div className={`sheet mx-(--inset) mt-(--inset) flex items-baseline justify-between px-gutter pt-5 pb-(--inset) ${bare ? "self-end" : "gap-6"}`}>
         {chosen === undefined ? (
         <nav aria-label={t("Lojas")} className="flex gap-6">
           {stores.map((id) => (
@@ -446,7 +449,7 @@ export function Vitrine({ revision, summary, onExit, chosen, onChoose }: Props) 
       </div>
 
       {!game ? (
-        <p className="m-auto text-soft">
+        <p className="sheet m-auto px-gutter py-(--inset) text-soft">
           {search
             ? t("Nenhum jogo encontrado para “{term}”.", { term: search })
             : active.length
@@ -470,7 +473,7 @@ export function Vitrine({ revision, summary, onExit, chosen, onChoose }: Props) 
                     aria-hidden={Math.abs(offset) === SIDES}
                     onClick={() => (offset ? move(offset) : act())}
                     style={place(offset)}
-                    className={`vitrine-cover absolute inset-0 outline-2 outline-offset-4 ${offset === 0 ? "outline-accent" : "outline-transparent"} ${Math.abs(offset) === SIDES ? "pointer-events-none" : ""}`}
+                    className={`cover vitrine-cover absolute inset-0 outline-2 outline-offset-4 ${offset === 0 ? "outline-accent" : "outline-transparent"} ${Math.abs(offset) === SIDES ? "pointer-events-none" : ""}`}
                   >
                     <Art url={item.coverUrl} wide={item.bannerUrl} size="cover" title={item.title} className="size-full text-2xl" />
                     <CoverMark game={item} store={store} />
@@ -479,58 +482,60 @@ export function Vitrine({ revision, summary, onExit, chosen, onChoose }: Props) 
               })}
             </div>
           </div>
-          <div className={`mx-auto w-full px-8 pb-3 text-center ${filtering ? "max-w-[calc(100%-38rem)]" : ""} ${aside}`}>
-            <div key={game.id} className="vitrine-text" style={{ "--from": `${from * 2.5}rem` } as CSSProperties}>
-            <h1 className={`title-wide truncate pb-1 ${far ? "text-5xl" : "text-4xl"}`}>{game.title}</h1>
-            <p className="text-narrow mt-1 text-soft">
-              {[
-                copyStores(game),
-                isInstalled(game) ? t("instalado") : t("não instalado"),
-                game.playedMinutes > 0 && t("{playedMinutes} de jogo", { playedMinutes: playtime(game.playedMinutes) }),
-                game.lastPlayedAt && t("jogado {lastPlayedAt}", { lastPlayedAt: lastPlayed(game.lastPlayedAt) }),
-                game.beatMinutes !== null && t("{beatMinutes} para zerar", { beatMinutes: playtime(game.beatMinutes) }),
-              ]
-                .filter(Boolean)
-                .join(", ")}
-            </p>
-            </div>
-            <div role="status" className={`mx-auto max-w-4xl pt-2 ${far ? "min-h-20" : "min-h-12"}`}>
-              {failure ? (
-                <p className="text-danger">{failure.message}</p>
-              ) : asking === game.id ? (
-                <>
-                  <p className="font-medium">
-                    {before}
-                    <ButtonIcon action="a" device={device} />
-                    {after}
-                  </p>
-                  <p className="text-narrow text-soft">{action.lines.join(". ")}</p>
-                </>
-              ) : (
-                <>
-                  <p className={action.problem ? "text-danger" : "font-medium"}>{message ?? action.answer ?? action.lines[0]}</p>
-                  {!message && !action.answer && <p className="text-narrow line-clamp-1 text-soft">{action.lines.slice(1).join(". ")}</p>}
-                </>
+          <div className={`mx-auto w-full px-(--inset) pb-(--inset) text-center ${filtering ? "max-w-[calc(100%-38rem)]" : ""} ${aside}`}>
+            <div className="sheet px-gutter pt-(--inset) pb-3">
+              <div key={game.id} className="vitrine-text" style={{ "--from": `${from * 2.5}rem` } as CSSProperties}>
+              <h1 className={`title-wide truncate pb-1 ${far ? "text-5xl" : "text-4xl"}`}>{game.title}</h1>
+              <p className="text-narrow mt-1 text-soft">
+                {[
+                  copyStores(game),
+                  isInstalled(game) ? t("instalado") : t("não instalado"),
+                  game.playedMinutes > 0 && t("{playedMinutes} de jogo", { playedMinutes: playtime(game.playedMinutes) }),
+                  game.lastPlayedAt && t("jogado {lastPlayedAt}", { lastPlayedAt: lastPlayed(game.lastPlayedAt) }),
+                  game.beatMinutes !== null && t("{beatMinutes} para zerar", { beatMinutes: playtime(game.beatMinutes) }),
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
+              </p>
+              </div>
+              <div role="status" className={`mx-auto max-w-4xl pt-2 ${far ? "min-h-20" : "min-h-12"}`}>
+                {failure ? (
+                  <p className="text-danger">{failure.message}</p>
+                ) : asking === game.id ? (
+                  <>
+                    <p className="font-medium">
+                      {before}
+                      <ButtonIcon action="a" device={device} />
+                      {after}
+                    </p>
+                    <p className="text-narrow text-soft">{action.lines.join(". ")}</p>
+                  </>
+                ) : (
+                  <>
+                    <p className={action.problem ? "text-danger" : "font-medium"}>{message ?? action.answer ?? action.lines[0]}</p>
+                    {!message && !action.answer && <p className="text-narrow line-clamp-1 text-soft">{action.lines.slice(1).join(". ")}</p>}
+                  </>
+                )}
+                {action.progress !== undefined && (
+                  <div className="mx-auto mt-2 h-1.5 max-w-md bg-line">
+                    <div className="h-full bg-accent" style={{ width: `${action.progress * 100}%` }} />
+                  </div>
+                )}
+              </div>
+              {details && (
+                <ul className="text-narrow mx-auto max-w-2xl">
+                  {details.map((line) => (
+                    <li key={line} className="border-t border-line py-1">
+                      {line}
+                    </li>
+                  ))}
+                </ul>
               )}
-              {action.progress !== undefined && (
-                <div className="mx-auto mt-2 h-1.5 max-w-md bg-line">
-                  <div className="h-full bg-accent" style={{ width: `${action.progress * 100}%` }} />
-                </div>
-              )}
             </div>
-            {details && (
-              <ul className="text-narrow mx-auto max-w-2xl">
-                {details.map((line) => (
-                  <li key={line} className="border-t border-line py-1">
-                    {line}
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
         </>
       )}
-        <ul className={`flex flex-wrap justify-center gap-x-6 gap-y-2 px-8 pb-5 text-soft ${far ? "" : "text-sm"} ${filtering ? "invisible" : ""}`}>
+        <ul className={`sheet mx-(--inset) mb-(--inset) flex flex-wrap justify-center gap-x-6 gap-y-2 px-gutter pt-(--inset) pb-5 text-soft ${far ? "" : "text-sm"} ${filtering ? "invisible" : ""}`}>
           {(
             [
               ["a", main.label.charAt(0).toLowerCase() + main.label.slice(1)],

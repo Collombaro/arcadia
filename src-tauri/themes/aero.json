@@ -18,7 +18,7 @@
     },
     "sheet": { "fill": ["#f6fcffd6", "#ffffffd1"], "line": "#ffffffd0", "radius": 14, "shadow": [{ "y": 10, "blur": 28, "color": "#06436633" }] },
     "popover": {
-      "fill": ["#ffffffd1", "#eefaffbf"], "line": "#ffffff", "radius": 10, "blur": 18,
+      "fill": ["#fffffff0", "#eefaffe6"], "line": "#ffffff", "radius": 10, "blur": 18,
       "shadow": [{ "y": 12, "blur": 34, "color": "#04344f5c" }, { "spread": 1, "color": "#0b5c8a45" }]
     },
     "control": {
