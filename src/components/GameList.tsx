@@ -41,7 +41,7 @@ export function GameList({ first, loadPage, selected, store, remaining, onSelect
               onClick={() => onSelect(game)}
               onPointerEnter={() => preload(game.heroUrl)}
               onPointerLeave={() => preload(null)}
-              className={`flex w-full items-center gap-3 border-l-2 py-1.5 pr-3 pl-3 text-left ${
+              className={`flex w-full items-center gap-3 border-l-2 py-1.5 pr-3 pl-3 text-left -outline-offset-2 ${
                 game.id === selected ? "border-accent bg-raised" : "border-transparent hover:bg-panel"
               }`}
             >

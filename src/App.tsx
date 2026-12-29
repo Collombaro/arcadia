@@ -132,6 +132,8 @@ export default function App() {
     setSettings(next);
     try {
       await api.saveSettings(next);
+      // Se a leitura inicial falhou, a escolha feita agora ainda precisa valer.
+      setSettingsLoaded(true);
       setSettingsError(undefined);
     } catch (e) {
       setSettings(previous);

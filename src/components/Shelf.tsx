@@ -96,7 +96,9 @@ function Row({ heading, games, selected, store, onSelect }: RowProps) {
           </div>
         )}
       </div>
-      <ul ref={row} className="mt-3 flex scroll-px-gutter gap-3 overflow-x-auto px-gutter [scrollbar-width:none]">
+      {/* O recuo dá lugar ao contorno de foco e à sombra da capa, que a rolagem cortaria;
+          as margens o descontam, e nada muda de posição. */}
+      <ul ref={row} className="mt-1 -mb-2 flex scroll-px-gutter gap-3 overflow-x-auto px-gutter py-2 [scrollbar-width:none]">
         {games.map((game) => (
           <li key={game.id} className="w-60 shrink-0">
             <button
