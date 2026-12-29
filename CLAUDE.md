@@ -51,7 +51,7 @@ Dados do usuário ficam na pasta de dados do app (`%APPDATA%`), e logins no Gere
 
 - Nenhuma loja fixa na navegação: as abas nascem do que a pessoa conectou.
 - Conectar uma loja é um botão, com o login na página da própria loja. Chave ou código só como alternativa.
-- O padrão é o layout Palco com a paleta Grafite; outros layouts e temas são opção da pessoa e não são descartados. Cantos retos, fonte Archivo. Sem pílulas, brilhos ou ícones decorativos.
+- O padrão é o layout Palco com o tema Grafite; outros layouts e temas são opção da pessoa e não são descartados. No padrão: cantos retos, fonte Archivo, sem pílulas, brilhos ou ícones decorativos. Outros temas podem fugir disso, sempre pelos campos do JSON (`src-tauri/themes/`), nunca com exceção para um tema dentro de um componente.
 - A barra do topo leva o essencial. Função de apoio nova entra no menu Perfil, não em aba genérica.
 - Memória importa: pagine listas grandes e meça o pico ao mexer em capas ou rolagem.
 - Mudança visual vem com print. Use `--exemplo` (Arcádia Dev ou build de debug) para não expor uma biblioteca real.

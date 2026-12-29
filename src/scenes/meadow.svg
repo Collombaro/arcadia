@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b9be0"/><stop offset=".45" stop-color="#8fd6f7"/><stop offset=".78" stop-color="#ecfbff"/></linearGradient>
+    <linearGradient id="hill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c6ec6a"/><stop offset=".25" stop-color="#7cc62f"/><stop offset="1" stop-color="#2f8a12"/></linearGradient>
+    <linearGradient id="hill2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9e2a0"/><stop offset="1" stop-color="#4fab4a"/></linearGradient>
+    <radialGradient id="sun"><stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="#ffffffb0"/><stop offset="1" stop-color="#fff0"/></radialGradient>
+    <radialGradient id="bubble" cx=".5" cy=".5" r=".5"><stop offset=".6" stop-color="#ffffff14"/><stop offset=".88" stop-color="#ffffff4d"/><stop offset="1" stop-color="#ffffffd9"/></radialGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffffff2"/><stop offset="1" stop-color="#ffffff1a"/></linearGradient>
+    <filter id="soft" x="-20%" y="-50%" width="140%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>
+    <g id="b"><circle r="50" fill="url(#bubble)"/><ellipse cx="-4" cy="-25" rx="30" ry="17" fill="url(#shine)"/><path d="M-30 30A43 43 0 0 0 30 30A52 52 0 0 1-30 30Z" fill="#ffffff80"/></g>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <circle cx="1290" cy="120" r="420" fill="url(#sun)"/>
+  <g fill="#fff" filter="url(#soft)" opacity=".85">
+    <ellipse cx="250" cy="330" rx="190" ry="34"/><ellipse cx="330" cy="295" rx="110" ry="44"/><ellipse cx="200" cy="305" rx="80" ry="34"/>
+    <ellipse cx="1180" cy="430" rx="230" ry="32"/><ellipse cx="1240" cy="395" rx="120" ry="42"/>
+  </g>
+  <path d="M0 520C420 330 900 640 1600 300V360C920 690 430 400 0 590Z" fill="#ffffff52"/>
+  <path d="M0 585C450 420 880 690 1600 420V440C900 715 450 450 0 612Z" fill="#ffffff80"/>
+  <path d="M0 745C330 640 640 700 940 740S1420 700 1600 650V900H0Z" fill="url(#hill2)"/>
+  <path d="M0 840C260 730 620 700 960 780S1430 800 1600 735V900H0Z" fill="url(#hill)"/>
+  <use href="#b" transform="translate(70 640) scale(1.15)"/><use href="#b" transform="translate(150 540) scale(.45)"/>
+  <use href="#b" transform="translate(1540 560) scale(1.5)"/><use href="#b" transform="translate(1440 690) scale(.6)"/><use href="#b" transform="translate(1575 420) scale(.4)"/>
+  <use href="#b" transform="translate(780 110) scale(.5)"/><use href="#b" transform="translate(30 210) scale(.7)"/>
+</svg>

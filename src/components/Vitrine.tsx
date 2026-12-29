@@ -1,6 +1,6 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type WheelEvent } from "react";
-import { api, type Facets, type Filters, type Game, type LaunchCopy, type LibrarySummary, type Store } from "../lib/api";
+import { api, type Facets, type Filters, type Game, type LaunchCopy, type LibrarySummary, type Store, type Theme } from "../lib/api";
 import { copyStores, isInstalled, lastPlayed, playtime } from "../lib/format";
 import { STORE_NAME } from "../lib/stores";
 import { useGameAction } from "../lib/useGameAction";
@@ -22,6 +22,8 @@ interface Props {
   /** No layout Vitrine a loja é a das abas do topo, que já estão na tela. */
   chosen?: Store | null;
   onChoose?: (store: Store | null) => void;
+  /** A cena de fundo do tema em uso. */
+  scene: Theme["scene"];
 }
 
 /** Capas ao lado da escolhida. A última fica fora de vista, pronta para entrar. */

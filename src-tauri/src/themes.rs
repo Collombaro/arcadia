@@ -606,6 +606,24 @@ mod tests {
         assert_eq!(find("nao-existe").unwrap().id, "grafite");
     }
 
+    /// O CSS vale antes de o tema chegar: se divergir, o Grafite mudou.
+    #[test]
+    fn css_root_is_grafite() {
+        let css = include_str!("../../src/index.css");
+        let block = css.split_once("\n:root {").unwrap().1;
+        let mut block = block.split_once("\n}").unwrap().0.to_string();
+        while let Some(start) = block.find("/*") {
+            let end = start + block[start..].find("*/").unwrap() + 2;
+            block.replace_range(start..end, "");
+        }
+        let root: BTreeMap<String, String> = block
+            .split(';')
+            .filter_map(|line| line.split_once(':'))
+            .map(|(name, value)| (name.trim().into(), value.trim().into()))
+            .collect();
+        assert_eq!(root, find("grafite").unwrap().vars);
+    }
+
     #[test]
     fn grafite_variables() {
         assert_vars(

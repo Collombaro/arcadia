@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: "Archivo Variable", "Segoe UI", sans-serif;
+  --font-sans: var(--font);
 
   --color-ground: var(--ground);
   --color-panel: var(--panel);
@@ -15,10 +15,9 @@
   --color-danger: var(--danger);
 }
 
-/* Temas. Os nomes batem com `Theme` em src-tauri/src/settings.rs. */
-:root,
-[data-theme="grafite"] {
-  color-scheme: dark;
+/* Os temas vêm do Rust (src-tauri/themes/) e `lib/theme.ts` os põe no <html>.
+   Aqui ficam os valores do Grafite, que um teste compara com `grafite.json`. */
+:root {
   --ground: #151618;
   --panel: #1f2124;
   --raised: #2b2e32;
@@ -30,44 +29,60 @@
   --accent: #ffffff;
   --on-accent: #111214;
   --danger: #ff9b8a;
+  --font: "Archivo Variable", "Segoe UI", sans-serif;
+  --title-weight: 750;
+  --title-stretch: 118%;
+  --title-glow: none;
+  --inset: 0px;
+  --bar-fill: #00000000;
+  --bar-border: 0 solid #00000000;
+  --panel-fill: #1f2124;
+  --panel-border: 0 solid #00000000;
+  --panel-radius: 0px;
+  --panel-shadow: none;
+  --sheet-fill: #00000000;
+  --sheet-border: 0 solid #00000000;
+  --sheet-radius: 0px;
+  --sheet-shadow: none;
+  --popover-fill: #1f2124;
+  --popover-border: 1px solid #3b3f45;
+  --popover-radius: 0px;
+  --popover-shadow: none;
+  --control-fill: #1f2124;
+  --control-border: 0 solid #00000000;
+  --control-radius: 0px;
+  --control-shadow: none;
+  --button-fill: #ffffff;
+  --button-border: 0 solid #00000000;
+  --button-radius: 0px;
+  --button-shadow: none;
+  --field-fill: initial;
+  --field-border: 0 solid #00000000;
+  --field-radius: 0px;
+  --field-shadow: none;
+  --tab-fill: #00000000;
+  --tab-border: 0 solid #00000000;
+  --tab-radius: 0px;
+  --tab-shadow: none;
+  --popover-blur: none;
+  --selected-fill: #f1f2f3;
+  --selected-ink: #151618;
+  --button-ink: #111214;
+  --button-text-shadow: none;
+  --tab-mark: #f1f2f3;
+  --cover-radius: 0px;
+  --cover-shadow: none;
+  --cover-edge: none;
+  --control-inside: #2b2e32;
+  --control-hover: #2b2e32;
+  --sheet-divider: 1px solid #3b3f45;
+  --underline: #3b3f45;
 }
-[data-theme="fliperama"] {
-  --ground: #15121f;
-  --panel: #211c31;
-  --raised: #2e2745;
-  --line: #40375e;
-  --edge: #8478ab;
-  --ink: #f3effc;
-  --soft: #aba2c4;
-  --accent: #ff5c98;
-  --on-accent: #1d0a14;
-  --danger: #ffb35c;
-}
-[data-theme="vinho"] {
-  --ground: #1c1014;
-  --panel: #2a181e;
-  --raised: #3a222a;
-  --line: #50303a;
-  --edge: #a87781;
-  --ink: #f8eeee;
-  --soft: #c2a4a9;
-  --accent: #ff7a66;
-  --on-accent: #260b07;
-  /* Amarelo: um vermelho se confundiria com a cor dos botões. */
-  --danger: #ffc861;
-}
-[data-theme="gelo"] {
-  color-scheme: light;
-  --ground: #eef2f8;
-  --panel: #ffffff;
-  --raised: #dde5f2;
-  --line: #b9c5d9;
-  --edge: #66758f;
-  --ink: #142036;
-  --soft: #51607a;
-  --accent: #2f5bea;
-  --on-accent: #ffffff;
-  --danger: #b3261e;
+
+html {
+  color-scheme: dark;
+  /* A margem lateral do conteúdo, descontado o espaço em volta dos painéis. */
+  --gutter: calc(2rem - var(--inset));
 }
 
 @layer base {
@@ -93,8 +108,9 @@
 
 /* Títulos usam o corte largo da Archivo; números e detalhes, o estreito. */
 @utility title-wide {
-  font-weight: 750;
-  font-stretch: 118%;
+  font-weight: var(--title-weight);
+  font-stretch: var(--title-stretch);
+  text-shadow: var(--title-glow);
   letter-spacing: -0.015em;
 }
 @utility text-narrow {
@@ -114,8 +130,46 @@
   }
 }
 
-/* Filtros e escolhas: todos da mesma altura, sem contorno. O ligado fica cheio.
-   Sobre um painel, `--control` clareia o fundo. */
+/* Superfícies do tema. Nenhuma põe margem. Os fundos usam `background`, porque
+   um degradê não vale como cor, e começam na borda para não se repetir sob ela. */
+@utility bar {
+  background: var(--bar-fill) border-box;
+  border-bottom: var(--bar-border);
+}
+@utility panel {
+  background: var(--panel-fill) border-box;
+  border: var(--panel-border);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
+}
+/* A folha atrás do conteúdo. */
+@utility sheet {
+  background: var(--sheet-fill) border-box;
+  border: var(--sheet-border);
+  border-radius: var(--sheet-radius);
+  box-shadow: var(--sheet-shadow);
+}
+/* Menus e janelas. */
+@utility popover {
+  background: var(--popover-fill) border-box;
+  border: var(--popover-border);
+  border-radius: var(--popover-radius);
+  box-shadow: var(--popover-shadow);
+  backdrop-filter: var(--popover-blur);
+}
+/* Faixa de aviso, de ponta a ponta. */
+@utility strip {
+  background: var(--panel-fill);
+}
+/* Bloco dentro de uma folha. */
+@utility well {
+  background: var(--panel);
+  border-radius: var(--control-radius);
+}
+
+/* Filtros e escolhas: todos da mesma altura. O ligado fica cheio.
+   `--control` é o fundo que uma janela troca para ele não sumir nela.
+   `control-on` e `control-open` vêm depois no CSS gerado, e por isso vencem. */
 @utility control {
   display: inline-flex;
   align-items: center;
@@ -123,49 +177,124 @@
   height: 2rem;
   padding-inline: 0.625rem;
   white-space: nowrap;
-  background: var(--control, var(--panel));
+  background: var(--control, var(--control-fill)) border-box;
+  border: var(--control-border);
+  border-radius: var(--control-radius);
+  box-shadow: var(--control-shadow);
   color: var(--soft);
   &:hover {
-    background: var(--raised);
+    background: var(--control-hover) border-box;
     color: var(--ink);
   }
 }
+@utility control-on {
+  background: var(--selected-fill) border-box;
+  color: var(--selected-ink);
+  &:hover {
+    background: var(--selected-fill) border-box;
+    color: var(--selected-ink);
+    opacity: 0.88;
+  }
+}
+/* Com a lista aberta. */
+@utility control-open {
+  background: var(--control-hover) border-box;
+  color: var(--ink);
+}
 /* O botão principal de uma tela. */
 @utility primary {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--button-fill) border-box;
+  border: var(--button-border);
+  border-radius: var(--button-radius);
+  box-shadow: var(--button-shadow);
+  color: var(--button-ink);
+  text-shadow: var(--button-text-shadow);
   font-weight: 700;
   &:hover {
     filter: brightness(1.1);
   }
   &:disabled {
     background: var(--raised);
+    border-color: transparent;
+    box-shadow: none;
     color: var(--soft);
+    text-shadow: none;
     filter: none;
   }
+}
+/* A etiqueta "Novo". */
+@utility tag {
+  background: var(--button-fill);
+  color: var(--button-ink);
+  text-shadow: var(--button-text-shadow);
 }
 /* Campo de texto: a linha de baixo mostra onde escrever. */
 @utility field {
   min-width: 0;
+  border: var(--field-border);
   border-bottom: 1px solid var(--edge);
-  background: transparent;
+  border-radius: var(--field-radius);
+  background: var(--field-fill, transparent) border-box;
+  box-shadow: var(--field-shadow);
   padding-block: 0.25rem;
+  padding-inline: min(var(--field-radius), 0.625rem);
   outline: none;
   &::placeholder {
     color: var(--soft);
   }
   &:focus {
-    border-color: var(--ink);
+    border-bottom-color: var(--ink);
     box-shadow: 0 1px 0 var(--ink);
   }
 }
-@utility control-on {
-  background: var(--ink);
-  color: var(--ground);
-  &:hover {
-    background: var(--ink);
-    color: var(--ground);
-    opacity: 0.88;
+/* Campo com fundo. Quem usa define `--field-place`, a cor do lugar, e
+   `--field-focus`, se ela mudar no foco. */
+@utility box-field {
+  min-width: 0;
+  border: var(--field-border);
+  border-bottom: 1px solid var(--edge);
+  border-radius: var(--field-radius);
+  background: var(--field-fill, var(--field-place)) border-box;
+  box-shadow: var(--field-shadow);
+  outline: none;
+  &::placeholder {
+    color: var(--soft);
+  }
+  &:focus {
+    border-bottom-color: var(--ink);
+    background: var(--field-fill, var(--field-focus, var(--field-place))) border-box;
+  }
+}
+/* Imagem de jogo. As sombras de dentro vão por cima dela. */
+@utility cover {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--cover-radius);
+  box-shadow: var(--cover-shadow);
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: var(--cover-edge);
+    pointer-events: none;
+  }
+}
+@utility px-gutter {
+  padding-inline: var(--gutter);
+}
+@utility scroll-px-gutter {
+  scroll-padding-inline: var(--gutter);
+}
+
+/* Cenas de fundo. Classes comuns, e não `@utility`: o nome é montado em tempo
+   de execução, e o Tailwind não o acharia no código. */
+@layer components {
+  .scene-meadow {
+    background: var(--ground) url("./scenes/meadow.svg") center bottom / cover no-repeat;
+  }
+  .scene-aurora {
+    background: var(--ground) url("./scenes/aurora.svg") center / cover no-repeat;
   }
 }
 
