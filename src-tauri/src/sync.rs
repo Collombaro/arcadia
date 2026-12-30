@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
@@ -57,6 +58,12 @@ impl SyncState {
     /// sincroniza, e não há o que esperar.
     pub fn started(&self) -> bool {
         self.demo || self.started.load(Ordering::SeqCst)
+    }
+
+    /// Se a sincronização da abertura já foi disparada e nenhuma loja segue nela.
+    fn settled(&self) -> bool {
+        let stores = self.stores.lock().unwrap_or_else(|e| e.into_inner());
+        self.started() && !stores.values().any(|status| status.syncing)
     }
 
     /// Ocupa a loja, se ela estiver livre.
@@ -126,6 +133,14 @@ impl Drop for Turn {
         let error = self.error.take();
         self.app.state::<SyncState>().release(self.store, error);
         announce(&self.app);
+    }
+}
+
+/// Volta quando a sincronização da abertura termina. Um download segura o login da loja
+/// até o fim: se começasse antes, a tela de abertura esperaria por ele.
+pub async fn opened(app: &AppHandle) {
+    while !app.state::<SyncState>().settled() {
+        tokio::time::sleep(Duration::from_millis(300)).await;
     }
 }
 
@@ -244,6 +259,19 @@ mod tests {
         state.release(Store::Epic, Some(Error::Demo));
         let done = state.status(Store::Epic);
         assert!(!done.busy && !done.syncing && done.error.is_some());
+    }
+
+    #[test]
+    fn downloads_wait_for_the_opening_sync() {
+        let state = SyncState::new(false);
+        assert!(!state.settled());
+        state.claim(Store::Amazon, true).unwrap();
+        state.started.store(true, Ordering::SeqCst);
+        assert!(!state.settled());
+        state.release(Store::Amazon, Some(Error::Demo));
+        assert!(state.settled());
+        state.claim(Store::Gog, false).unwrap();
+        assert!(state.settled());
     }
 
     #[test]

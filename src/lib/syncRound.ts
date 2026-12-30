@@ -25,7 +25,13 @@ export const position = (done: number, total: number) => Math.min(done + 1, tota
 export function nextRound(previous: SyncRound | undefined, stores: StoreStatus[]): SyncRound | undefined {
   const syncing = stores.filter((s) => s.syncing).map((s) => s.store);
   if (syncing.length > 0) {
-    const members = [...new Set([...(previous?.running ? previous.members : []), ...syncing])];
+    // Na primeira leitura, uma loja pode já ter falhado enquanto as outras seguem.
+    const earlier = previous
+      ? previous.running
+        ? previous.members
+        : []
+      : stores.filter((s) => s.connected && s.error).map((s) => s.store);
+    const members = [...new Set([...earlier, ...syncing])];
     return { running: true, members, done: members.length - syncing.length, failed: [], clean: false };
   }
   // Sem rodada vista, um erro é de uma que terminou antes da primeira leitura.

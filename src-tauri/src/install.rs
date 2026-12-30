@@ -942,6 +942,7 @@ pub fn start(app: &AppHandle) {
     let _ = clean_cancelled(app);
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
+        crate::sync::opened(&app).await;
         loop {
             let job = match allowed(&app) {
                 Ok(true) => next(&app.state::<Database>().lock()).ok().flatten(),
