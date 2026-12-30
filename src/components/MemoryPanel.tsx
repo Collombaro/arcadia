@@ -29,7 +29,7 @@ export function MemoryPanel({ group, version, revision, writing, onWriting }: Pr
   if (!data || (!data.shot && !data.notes.length && !data.skip && !writing)) return null;
   const notes = all ? data.notes : data.notes.slice(0, SHOWN);
   return (
-    <section aria-label={t("Onde parei?")} className="flex flex-wrap gap-x-6 gap-y-3 px-8 pt-6">
+    <section aria-label={t("Onde parei?")} className="flex flex-wrap gap-x-6 gap-y-3 px-gutter pt-6">
       {data.shot && (
         <figure className="w-64">
           <img src={data.shot} alt={t("Última tela")} className="w-full" />

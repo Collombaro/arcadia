@@ -49,7 +49,16 @@ const invoke = <T>(command: string, args?: InvokeArgs): Promise<T> =>
 export type Store = "steam" | "gog" | "epic" | "amazon" | "itch" | "manual";
 export type CardSize = "small" | "medium" | "large";
 
-export type Theme = "grafite" | "fliperama" | "vinho" | "gelo";
+export interface Theme {
+  id: string;
+  /** Do app: em português, traduzido na tela com `tb()`. Importado: como está no arquivo. */
+  name: string;
+  imported: boolean;
+  base: "dark" | "light";
+  scene: "meadow" | "aurora" | null;
+  /** Variáveis CSS prontas, geradas pelo Rust. */
+  vars: Record<string, string>;
+}
 export type Layout = "palco" | "estante" | "mesa" | "vitrine" | "painel";
 
 export interface Copy {
@@ -429,7 +438,8 @@ export interface FoundStore {
 
 export interface Settings {
   cardSize: CardSize;
-  theme: Theme;
+  /** O `id` de um `Theme`. */
+  theme: string;
   layout: Layout;
   noScreenshots: boolean;
   noBackups: boolean;
@@ -689,6 +699,7 @@ export const api = {
   reportDraft: () => invoke<ReportDraft>("report_draft"),
   sendReport: (report: Report) => invoke<void>("send_report", { report }),
   logError: (message: string) => invoke<void>("log_ui_error", { message }),
+  themes: () => invoke<Theme[]>("list_themes"),
   getSettings: () => invoke<Settings>("get_settings"),
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
   checkTools: () => invoke<ToolStatus[]>("check_tools"),

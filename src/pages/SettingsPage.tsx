@@ -1,17 +1,11 @@
 import { useState } from "react";
 import { ErrorText, Page, Row, Section, TextButton } from "../components/Page";
-import { api, type AppInfo, type CardSize, type Imported, type ImportSource, type Layout, type ProjectDocument, type Settings, type Theme } from "../lib/api";
+import { api, type AppInfo, type CardSize, type Imported, type ImportSource, type Layout, type ProjectDocument, type Settings } from "../lib/api";
 import { size } from "../lib/format";
 import { STORE_NAME } from "../lib/stores";
 import { useQuery } from "../lib/useQuery";
-import { language, LANGUAGES, locale, setLanguage, t } from "../lib/i18n";
+import { language, LANGUAGES, locale, setLanguage, t, tb } from "../lib/i18n";
 
-const THEMES: [Theme, string][] = [
-  ["grafite", t("Grafite")],
-  ["fliperama", t("Fliperama")],
-  ["vinho", t("Vinho")],
-  ["gelo", t("Gelo")],
-];
 const LAYOUTS: [Layout, string, string][] = [
   ["palco", t("Palco"), t("Destaque grande e fileiras.")],
   ["estante", t("Estante"), t("Abas na lateral e grade de capas.")],
@@ -96,6 +90,7 @@ interface Props {
 export function SettingsPage({ settings, onChange, error, onReport }: Props) {
   const info = useQuery(api.appInfo);
   const backups = useQuery(api.backupsSize);
+  const themes = useQuery(api.themes);
   const [category, setCategory] = useState<Category>("general");
 
   return (
@@ -221,27 +216,30 @@ export function SettingsPage({ settings, onChange, error, onReport }: Props) {
                 </div>
               </Section>
 
-              <Section title={t("Cores")}>
-                <div role="group" aria-label={t("Cores")} className="grid grid-cols-4 gap-3 pb-2">
-                  {THEMES.map(([value, label]) => (
+              <Section title={t("Tema")}>
+                <div role="group" aria-label={t("Tema")} className="grid grid-cols-4 gap-3 pb-2">
+                  {themes.data?.map((theme) => (
                     <button
-                      key={value}
+                      key={theme.id}
                       type="button"
-                      aria-pressed={settings.theme === value}
-                      onClick={() => onChange({ ...settings, theme: value })}
-                      className="text-left"
+                      aria-pressed={settings.theme === theme.id}
+                      onClick={() => onChange({ ...settings, theme: theme.id })}
+                      className="min-w-0 text-left"
                     >
-                      {/* data-theme aqui faz a amostra usar as cores do próprio tema. */}
-                      <span data-theme={value} className="flex h-14 border border-line bg-ground">
+                      {/* As variáveis aqui fazem a amostra usar as cores do próprio tema. */}
+                      <span
+                        style={theme.vars}
+                        className={`flex h-14 border border-line bg-ground ${theme.scene ? `scene-${theme.scene}` : ""}`}
+                      >
                         <span className="mt-auto h-5 flex-1 bg-raised" />
                         <span className="w-4 bg-accent" />
                       </span>
                       <span
-                        className={`mt-1.5 block border-t-2 pt-1 ${
-                          settings.theme === value ? "border-accent" : "border-transparent text-soft"
+                        className={`mt-1.5 block truncate border-t-2 pt-1 ${
+                          settings.theme === theme.id ? "border-accent" : "border-transparent text-soft"
                         }`}
                       >
-                        {label}
+                        {theme.imported ? theme.name : tb(theme.name)}
                       </span>
                     </button>
                   ))}

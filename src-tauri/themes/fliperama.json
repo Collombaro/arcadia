@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "name": "Fliperama",
+  "base": "dark",
+  "colors": {
+    "ground": "#15121f", "panel": "#211c31", "raised": "#2e2745", "line": "#40375e", "edge": "#8478ab",
+    "ink": "#f3effc", "soft": "#aba2c4", "accent": "#ff5c98", "onAccent": "#1d0a14", "danger": "#ffb35c"
+  }
+}

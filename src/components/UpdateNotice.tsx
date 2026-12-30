@@ -33,7 +33,7 @@ export function UpdateNotice() {
   }
 
   return (
-    <div role="status" className="flex flex-wrap items-baseline gap-x-5 bg-panel px-8 py-3">
+    <div role="status" className="flex flex-wrap items-baseline gap-x-5 strip px-8 py-3">
       {installing ? (
         <span>
           {local
