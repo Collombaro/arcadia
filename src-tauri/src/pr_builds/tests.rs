@@ -176,27 +176,166 @@ fn public_version_does_nothing() {
     assert_eq!(state["available"], false);
     assert_eq!(state["login"], "out");
     assert_eq!(state["build"], Value::Null);
-    assert_eq!(message(run(service.request(36, HEAD))), ONLY_TEST);
+    assert_eq!(message(run(service.request(36, Some(HEAD)))), ONLY_TEST);
     assert_eq!(message(run(service.list())), ONLY_TEST);
     assert_eq!(message(run(service.login())), ONLY_TEST);
     assert!(service.resume().is_none());
     assert!(!dir.path().join("pr-teste").exists());
 }
 
+/// A build do PR 36, com o instalador da develop de onde se veio.
+fn pr_build(dir: &Path, reply: impl Fn(&Request) -> Answer + 'static) -> Test {
+    let service = service(dir, Some(36), reply);
+    std::fs::write(service.folder.join(files::RETURN_FILE), "develop").unwrap();
+    let saved = files::Saved {
+        back: Some(files::Return {
+            commit: "fff0000".into(),
+            sha256: local_build::sha256_hex(b"develop"),
+        }),
+        ..files::Saved::default()
+    };
+    files::save(&service.root, &saved).unwrap();
+    service
+}
+
 #[test]
-fn pr_build_never_talks_to_github() {
+fn pr_build_refuses_other_prs() {
     let dir = tempfile::tempdir().unwrap();
-    let service = service(dir.path(), Some(36), |_| panic!("sem rede"));
+    let service = pr_build(dir.path(), |_| panic!("sem rede"));
     let state = service.state().unwrap();
     assert_eq!(state.running, Some(36));
-    assert_eq!(state.login, Login::Out);
-    assert_eq!(message(run(service.login())), BACK_FIRST);
-    assert_eq!(message(run(service.logout())), BACK_FIRST);
+    assert_eq!(state.login, Login::In);
     assert_eq!(message(run(service.list())), BACK_FIRST);
-    assert_eq!(message(run(service.request(0, HEAD))), BACK_FIRST);
-    assert_eq!(message(run(service.cancel())), BACK_FIRST);
-    assert_eq!(message(service.ready()), BACK_FIRST);
-    assert_eq!(message(service.page("login", 0)), BACK_FIRST);
+    for number in [0, 41] {
+        assert_eq!(message(run(service.request(number, None))), BACK_FIRST);
+        pending(&service, number, now());
+        assert!(service.resume().is_none());
+        let mut saved = files::load(&service.root);
+        saved.pending.as_mut().unwrap().ready = true;
+        files::save(&service.root, &saved).unwrap();
+        let refused = service.open_pending(|_| panic!("não instala"));
+        assert_eq!(message(refused), BACK_FIRST);
+    }
+}
+
+#[test]
+fn pr_build_installs_the_same_pr_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let reply = github(pull(36, OWNER_ID, "Collombaro", Some(1)));
+    let service = pr_build(dir.path(), move |request| {
+        if let Body::Json(body) = &request.body {
+            // Sem o commit da tela, compila o mais novo que o GitHub informou.
+            assert_eq!(body["inputs"]["pr"], "36");
+            assert_eq!(body["inputs"]["head_sha"], HEAD);
+        }
+        reply(request)
+    });
+    assert_eq!(run(service.request(36, None)).unwrap(), 7);
+    assert_eq!(service.resume(), Some(7));
+
+    let mut saved = files::load(&service.root);
+    saved.pending.as_mut().unwrap().ready = true;
+    files::save(&service.root, &saved).unwrap();
+    std::fs::write(service.root.join(files::INSTALLER), "do pr").unwrap();
+    service.open_pending(|_| Ok(())).unwrap();
+    // A volta continua sendo a develop, nunca a build do PR.
+    let back = files::load(&service.root).back.unwrap();
+    assert_eq!(back.commit, "fff0000");
+    let file = service.folder.join(files::RETURN_FILE);
+    assert_eq!(std::fs::read(file).unwrap(), b"develop");
+}
+
+#[test]
+fn pr_build_needs_the_develop_installer() {
+    let dir = tempfile::tempdir().unwrap();
+    let service = pr_build(
+        dir.path(),
+        github(pull(36, OWNER_ID, "Collombaro", Some(1))),
+    );
+    std::fs::write(service.folder.join(files::RETURN_FILE), "outra").unwrap();
+    assert_eq!(message(run(service.request(36, None))), RETURN_GONE);
+    assert!(!dispatched(&service) && !has_key(&service));
+}
+
+#[test]
+fn pr_build_says_when_the_pr_is_closed() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut closed = pull(36, OWNER_ID, "Collombaro", Some(1));
+    closed["state"] = json!("closed");
+    let service = pr_build(dir.path(), github(closed));
+    assert_eq!(message(run(service.request(36, None))), CLOSED_HERE);
+    assert!(!dispatched(&service));
+
+    let mut moved = pull(36, OWNER_ID, "Collombaro", Some(1));
+    moved["base"]["ref"] = json!("main");
+    let service = pr_build(dir.path(), github(moved));
+    assert_eq!(message(run(service.request(36, None))), CHANGED_HERE);
+}
+
+#[test]
+fn going_back_drops_the_request() {
+    let dir = tempfile::tempdir().unwrap();
+    let service = pr_build(
+        dir.path(),
+        github(pull(36, OWNER_ID, "Collombaro", Some(1))),
+    );
+    run(service.request(36, None)).unwrap();
+    // Se o instalador não abre, o pedido continua.
+    assert!(service.open_return(|_| Err(action("não abriu"))).is_err());
+    assert_eq!(service.resume(), Some(7));
+    service.open_return(|_| Ok(())).unwrap();
+    assert!(service.resume().is_none());
+    assert!(!has_key(&service));
+    assert!(files::load(&service.root).back.is_some());
+}
+
+#[test]
+fn a_folder_build_drops_the_request_only_in_a_pr() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut service = pr_build(dir.path(), |_| panic!("sem rede"));
+    pending(&service, 36, now());
+    let requesting = service.requesting.try_lock().unwrap();
+    assert_eq!(message(service.open_develop(|| panic!("não abre"))), BUSY);
+    drop(requesting);
+    service.running = None;
+    service.open_develop(|| Ok(())).unwrap();
+    assert_eq!(service.resume(), Some(7));
+    service.running = Some(36);
+    service.open_develop(|| Ok(())).unwrap();
+    assert!(files::load(&service.root).pending.is_none());
+    assert!(!has_key(&service));
+}
+
+#[test]
+fn a_vault_failure_keeps_the_way_back_on_screen() {
+    struct Broken;
+    impl Vault for Broken {
+        fn set(&self, _: &str, _: &[u8]) -> Result<()> {
+            Err(action("cofre"))
+        }
+        fn get(&self, _: &str) -> Result<Option<Vec<u8>>> {
+            Err(action("cofre"))
+        }
+        fn delete(&self, _: &str) -> Result<()> {
+            Err(action("cofre"))
+        }
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let mut service = Service::with(
+        Web,
+        Broken,
+        dir.path().join("pr-teste"),
+        dir.path().into(),
+        true,
+        Some(36),
+        false,
+        COMMIT,
+        "cliente",
+    );
+    let state = service.state().unwrap();
+    assert_eq!((state.running, state.login), (Some(36), Login::Out));
+    service.running = None;
+    assert!(service.state().is_err());
 }
 
 #[test]
@@ -206,7 +345,10 @@ fn needs_the_client_id() {
     service.client_id = "";
     assert_eq!(message(run(service.login())), NOT_REGISTERED);
     assert_eq!(message(run(service.list())), NOT_REGISTERED);
-    assert_eq!(message(run(service.request(36, HEAD))), NOT_REGISTERED);
+    assert_eq!(
+        message(run(service.request(36, Some(HEAD)))),
+        NOT_REGISTERED
+    );
 }
 
 #[test]
@@ -348,7 +490,7 @@ fn only_the_owner_prs() {
         let mut other = other;
         other["number"] = json!(36);
         let service = service(dir.path(), None, github(other));
-        assert_eq!(message(run(service.request(36, HEAD))), NOT_YOURS);
+        assert_eq!(message(run(service.request(36, Some(HEAD)))), NOT_YOURS);
         assert!(!dispatched(&service));
         assert!(!has_key(&service));
     }
@@ -369,7 +511,7 @@ fn checks_the_pr_before_asking() {
         let mut changed = mine();
         *changed.pointer_mut(field).unwrap() = value;
         let service = service(dir.path(), None, github(changed));
-        assert_eq!(message(run(service.request(36, HEAD))), expected);
+        assert_eq!(message(run(service.request(36, Some(HEAD)))), expected);
         assert!(!dispatched(&service) && !has_key(&service));
         if expected == CHECKING {
             assert_eq!(*service.net.waits.borrow(), [2, 2, 2, 2]);
@@ -389,7 +531,7 @@ fn network_errors_and_a_refused_dispatch_leave_no_key() {
                 reply(request)
             }
         });
-        assert_eq!(message(run(service.request(36, HEAD))), NO_ANSWER);
+        assert_eq!(message(run(service.request(36, Some(HEAD)))), NO_ANSWER);
         assert_eq!(dispatched(&service), broken == "/dispatches");
         assert!(!has_key(&service));
         assert!(files::load(&service.root).pending.is_none());
@@ -402,7 +544,7 @@ fn network_errors_and_a_refused_dispatch_leave_no_key() {
             answer(404, "{}")
         }
     });
-    assert_eq!(message(run(service.request(0, HEAD))), REFUSED);
+    assert_eq!(message(run(service.request(0, Some(HEAD)))), REFUSED);
     assert!(!has_key(&service));
 }
 
@@ -414,9 +556,9 @@ fn one_request_at_a_time_and_cancel_clears_it() {
         None,
         github(pull(36, OWNER_ID, "Collombaro", Some(1))),
     );
-    assert_eq!(run(service.request(36, HEAD)).unwrap(), 7);
+    assert_eq!(run(service.request(36, Some(HEAD))).unwrap(), 7);
     assert!(has_key(&service));
-    assert_eq!(message(run(service.request(0, HEAD))), BUSY);
+    assert_eq!(message(run(service.request(0, Some(HEAD)))), BUSY);
     assert_eq!(
         service.page("run", 0).unwrap().unwrap(),
         "https://github.com/Collombaro/arcadia/actions/runs/7"
@@ -444,7 +586,7 @@ fn cancel_during_a_dispatch_leaves_the_new_request_whole() {
     });
     service.net.slow.set(Some("/dispatches"));
     let (requested, ()) = run(futures_util::future::join(
-        service.request(36, HEAD),
+        service.request(36, Some(HEAD)),
         async {
             // O disparo já saiu e o pedido ainda não foi gravado.
             assert!(dispatched(&service));
@@ -662,7 +804,7 @@ fn a_pr_needs_the_way_back() {
         github(pull(36, OWNER_ID, "Collombaro", Some(1))),
     );
     service.commit = "";
-    assert_eq!(message(run(service.request(36, HEAD))), NO_RETURN);
+    assert_eq!(message(run(service.request(36, Some(HEAD)))), NO_RETURN);
     assert!(!dispatched(&service) && !has_key(&service));
 }
 

@@ -1,8 +1,8 @@
 //! "Testar um PR", só da Arcádia Teste: o mantenedor entra com o GitHub, pede ao
 //! workflow a build de um PR dele, e ela é baixada, decifrada e instalada.
 //!
-//! A build de um PR roda com a conta do Windows dele, sem isolamento. Ela nunca fala
-//! com o GitHub: só mostra o PR e o botão de voltar.
+//! A build de um PR roda com a conta do Windows dele, sem isolamento. Nela
+//! só dá para pedir de novo o mesmo PR ou voltar: outro PR se escolhe na develop.
 
 mod crypto;
 pub mod database;
@@ -57,6 +57,8 @@ const BACK_FIRST: &str = "Volte para a develop antes de testar outro PR.";
 const BUSY: &str = "Já existe uma build sendo preparada.";
 const CHANGED: &str = "Este PR mudou. Atualize a lista e escolha de novo.";
 const CLOSED: &str = "Este PR foi fechado. Atualize a lista.";
+const CLOSED_HERE: &str = "Este PR foi fechado. Volte para a develop.";
+const CHANGED_HERE: &str = "Este PR mudou. Tente de novo e, se continuar, volte para a develop.";
 const CONFLICT: &str = "Este PR tem conflito com a develop. Resolva o conflito antes de testar.";
 const CHECKING: &str = "O GitHub ainda está conferindo este PR. Tente de novo em um minuto.";
 const NO_RETURN: &str =
@@ -252,7 +254,7 @@ impl<T: Transport, V: Vault> Service<T, V> {
     }
 
     fn require_github(&self) -> Result<()> {
-        self.require_develop()?;
+        self.require_test_app()?;
         if self.client_id.is_empty() {
             return Err(action(NOT_REGISTERED));
         }
@@ -276,14 +278,17 @@ impl<T: Transport, V: Vault> Service<T, V> {
         state.configured = !self.client_id.is_empty();
         state.running = self.running;
         state.recreated = self.recreated;
-        if self.running.is_some() {
-            return Ok(state);
-        }
         let memory = self.memory();
+        let logged_in = match self.vault.get(TOKENS) {
+            Ok(token) => state.configured && token.is_some(),
+            // O botão de voltar não pode depender do cofre.
+            Err(_) if self.running.is_some() => false,
+            Err(e) => return Err(e),
+        };
         state.login_code = memory.code.clone();
         state.login = if memory.code.is_some() {
             Login::Waiting
-        } else if state.configured && self.vault.get(TOKENS)?.is_some() {
+        } else if logged_in {
             Login::In
         } else {
             Login::Out
@@ -446,7 +451,7 @@ impl<T: Transport, V: Vault> Service<T, V> {
     }
 
     pub async fn logout(&self) -> Result<()> {
-        self.require_develop()?;
+        self.require_test_app()?;
         {
             let mut memory = self.memory();
             memory.generation += 1;
@@ -523,6 +528,7 @@ impl<T: Transport, V: Vault> Service<T, V> {
     }
 
     pub async fn list(&self) -> Result<Vec<PullRequest>> {
+        self.require_develop()?;
         self.require_github()?;
         let path = format!("/repos/{REPOSITORY}/pulls?state=open&base=develop&per_page=100");
         let pulls: Vec<Pull> = self.get(&path).await?;
@@ -573,22 +579,58 @@ impl<T: Transport, V: Vault> Service<T, V> {
 
     // Pedido
 
-    async fn check_pull(&self, number: u32, head_sha: &str) -> Result<String> {
+    /// Na build de um PR, só ele mesmo.
+    fn require_allowed(&self, number: u32) -> Result<()> {
+        match self.running {
+            Some(running) if running != number => Err(action(BACK_FIRST)),
+            _ => Ok(()),
+        }
+    }
+
+    /// Garante como voltar para a develop. Na build de um PR vale o instalador que já
+    /// existe: a build que roda nunca toma o lugar dele.
+    fn require_way_back(&self) -> Result<()> {
+        if self.running.is_none() {
+            return if files::ensure_return(&self.root, &self.folder, self.commit)? {
+                Ok(())
+            } else {
+                Err(action(NO_RETURN))
+            };
+        }
+        match files::load(&self.root).back {
+            Some(back) if files::intact(&self.folder, &back) => Ok(()),
+            _ => Err(action(RETURN_GONE)),
+        }
+    }
+
+    /// Confere o PR e devolve o título e o commit a compilar: o que foi visto na tela
+    /// ou, sem ele, o mais novo.
+    async fn check_pull(&self, number: u32, seen: Option<&str>) -> Result<(String, String)> {
+        let mut expected = seen.map(str::to_owned);
         for attempt in 1..=5 {
             let pull = self.pull(number).await?;
             if !pull.owned() {
                 return Err(action(NOT_YOURS));
             }
             if pull.state.as_deref() != Some("open") {
-                return Err(action(CLOSED));
+                return Err(action(if self.running.is_some() {
+                    CLOSED_HERE
+                } else {
+                    CLOSED
+                }));
             }
             let base = pull.base.as_ref().and_then(|b| b.name.as_deref());
-            let head = pull.head.as_ref().and_then(|b| b.sha.as_deref());
-            if base != Some("develop") || head != Some(head_sha) {
-                return Err(action(CHANGED));
+            let head = pull.head.as_ref().and_then(|b| b.sha.clone());
+            let expected = expected.get_or_insert_with(|| head.clone().unwrap_or_default());
+            if base != Some("develop") || head.as_ref() != Some(expected) {
+                return Err(action(if self.running.is_some() {
+                    CHANGED_HERE
+                } else {
+                    CHANGED
+                }));
             }
             match pull.mergeable {
-                Some(true) => return Ok(pull.title.unwrap_or_default()),
+                Some(true) => return Ok((pull.title.unwrap_or_default(), expected.clone())),
                 Some(false) => return Err(action(CONFLICT)),
                 None if attempt < 5 => self.net.wait(Duration::from_secs(2)).await,
                 None => {}
@@ -597,9 +639,11 @@ impl<T: Transport, V: Vault> Service<T, V> {
         Err(action(CHECKING))
     }
 
-    /// Dispara o workflow e devolve a execução a acompanhar.
-    pub async fn request(&self, number: u32, head_sha: &str) -> Result<u64> {
+    /// Dispara o workflow e devolve a execução a acompanhar. Sem `head_sha`, vale o
+    /// commit mais novo do PR.
+    pub async fn request(&self, number: u32, head_sha: Option<&str>) -> Result<u64> {
         self.require_github()?;
+        self.require_allowed(number)?;
         let _requesting = self.requesting.try_lock().map_err(|_| action(BUSY))?;
         {
             let mut memory = self.memory();
@@ -619,14 +663,9 @@ impl<T: Transport, V: Vault> Service<T, V> {
         } else {
             {
                 let _memory = self.memory();
-                if !files::ensure_return(&self.root, &self.folder, self.commit)? {
-                    return Err(action(NO_RETURN));
-                }
+                self.require_way_back()?;
             }
-            (
-                self.check_pull(number, head_sha).await?,
-                head_sha.to_owned(),
-            )
+            self.check_pull(number, head_sha).await?
         };
         let (private, public) = crypto::new_keys().ok_or_else(|| action(NO_ANSWER))?;
         credentials::save(&self.vault, BUILD_KEY, &STANDARD.encode(private))?;
@@ -825,7 +864,7 @@ impl<T: Transport, V: Vault> Service<T, V> {
     }
 
     pub async fn cancel(&self) -> Result<()> {
-        self.require_develop()?;
+        self.require_test_app()?;
         let pending = {
             let mut memory = self.memory();
             memory.failed = None;
@@ -849,7 +888,7 @@ impl<T: Transport, V: Vault> Service<T, V> {
     // Instalação
 
     pub fn ready(&self) -> Result<bool> {
-        self.require_develop()?;
+        self.require_test_app()?;
         let _memory = self.memory();
         Ok(files::load(&self.root).pending.is_some_and(|p| p.ready))
     }
@@ -861,11 +900,10 @@ impl<T: Transport, V: Vault> Service<T, V> {
         let Some(pending) = saved.pending.clone().filter(|p| p.ready) else {
             return Err(action(BROKEN));
         };
+        self.require_allowed(pending.number)?;
         // Desde o pedido a develop pode ter mudado: a volta é para a que roda agora.
         if pending.number != 0 {
-            if !files::ensure_return(&self.root, &self.folder, self.commit)? {
-                return Err(action(NO_RETURN));
-            }
+            self.require_way_back()?;
             saved = files::load(&self.root);
         }
         let installer = self.root.join(files::INSTALLER);
@@ -887,16 +925,33 @@ impl<T: Transport, V: Vault> Service<T, V> {
         files::save(&self.root, &saved)
     }
 
-    fn open_return(&self, open: impl FnOnce(&Path) -> Result<()>) -> Result<()> {
+    /// Abre um instalador da develop. Na build de um PR, o pedido em andamento sai
+    /// junto: senão a develop o retomaria e instalaria o PR de novo sozinha.
+    pub fn open_develop(&self, open: impl FnOnce() -> Result<()>) -> Result<()> {
+        // Um pedido no meio do caminho seria gravado depois de esquecido.
+        let _idle = self.requesting.try_lock().map_err(|_| action(BUSY))?;
         let _memory = self.memory();
-        let saved = files::load(&self.root);
-        if !saved
-            .back
-            .is_some_and(|back| files::intact(&self.folder, &back))
+        open()?;
+        let mut saved = files::load(&self.root);
+        if self.running.is_some()
+            && saved.pending.is_some()
+            && let Err(e) = self.discard(&mut saved)
         {
-            return Err(action(RETURN_GONE));
+            crate::logs::error("build de um PR", &e.to_string());
         }
-        open(&self.folder.join(files::RETURN_FILE))
+        Ok(())
+    }
+
+    fn open_return(&self, open: impl FnOnce(&Path) -> Result<()>) -> Result<()> {
+        self.open_develop(|| {
+            if !files::load(&self.root)
+                .back
+                .is_some_and(|back| files::intact(&self.folder, &back))
+            {
+                return Err(action(RETURN_GONE));
+            }
+            open(&self.folder.join(files::RETURN_FILE))
+        })
     }
 
     // Abertura e endereços
@@ -921,13 +976,13 @@ impl<T: Transport, V: Vault> Service<T, V> {
         }
         saved
             .pending
-            .filter(|p| !p.ready && self.running.is_none())
+            .filter(|p| !p.ready && self.require_allowed(p.number).is_ok())
             .map(|p| p.run_id)
     }
 
     /// Os três endereços que a tela abre, montados aqui.
     pub fn page(&self, page: &str, number: u32) -> Result<Option<String>> {
-        self.require_develop()?;
+        self.require_test_app()?;
         let repository = format!("https://github.com/{REPOSITORY}");
         Ok(match page {
             "login" => Some(DEVICE_PAGE.into()),

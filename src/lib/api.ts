@@ -783,7 +783,8 @@ export const api = {
   prLogin: () => invoke<void>("pr_login"),
   prLogout: () => invoke<void>("pr_logout"),
   listPrs: () => invoke<PullRequest[]>("list_prs"),
-  testPr: (number: number, headSha: string) => invoke<void>("test_pr", { number, headSha }),
+  /** Sem `headSha`, o commit mais novo do PR. */
+  testPr: (number: number, headSha: string | null) => invoke<void>("test_pr", { number, headSha }),
   cancelPrBuild: () => invoke<void>("cancel_pr_build"),
   installPrBuild: () => invoke<void>("install_pr_build"),
   returnToDevelop: () => invoke<void>("return_to_develop"),
