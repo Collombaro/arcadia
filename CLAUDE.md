@@ -75,8 +75,7 @@ O passo a passo está em [CONTRIBUTING.pt-BR.md](CONTRIBUTING.pt-BR.md). O que n
 
 - `main` só tem versão lançada. `develop` é a base do trabalho. Nada é enviado direto para nenhuma das duas, nem documentação.
 - Cada mudança nasce da `develop` numa branch própria (`feature/`, `fix/` ou `docs/`, com nome em inglês) e volta por pull request para a `develop`, com o modelo preenchido. Só `hotfix/` sai da `main`.
-- Pull request para a `develop` aberto pelo Claude do mantenedor: ele mesmo junta quando a verificação ficar verde e os pontos reais do Codex estiverem resolvidos, sem esperar aprovação.
-- Os outros só entram com a aprovação do mantenedor: os de outras pessoas ou agentes, e todos os que vão para a `main` (lançamento e `hotfix`), seja quem for que abriu.
+- Nenhum pull request é juntado sem o ok do mantenedor, nem os abertos pelo Claude dele: com a verificação verde e os pontos reais do Codex resolvidos, fica aberto na fila. Dado o ok para aquele pull request, o Claude pode juntar.
 - `.github/workflows/checks.yml` roda `npm run verificar` em todo pull request (se só mudou documentação, só as regras rápidas). Com ele falhando, nada é juntado.
 - O Codex revisa cada pull request pelas regras do [AGENTS.md](AGENTS.md). A revisão dele é uma opinião: confirme no código antes de mudar algo, e responda a cada ponto. Regra nova de revisão entra lá. Nos pull requests de outras pessoas, quem pede a revisão é `.github/workflows/codex-review.yml`, com um token do mantenedor no ambiente `codex-review`: esse workflow nunca baixa nem roda código do pull request.
 - Para a `develop`, squash. Para a `main`, merge commit, a partir de uma branch `release/X.Y.Z` ou `hotfix/`, nunca da própria `develop`, que o GitHub poderia apagar.
