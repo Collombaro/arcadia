@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { LoginNotice } from "./components/LoginNotice";
 import { NoticeBar } from "./components/NoticeBar";
 import { NotePrompt } from "./components/NotePrompt";
+import { PrNotice, usePr } from "./components/PrNotice";
 import { TopBar, type View } from "./components/TopBar";
 import { UpdateNotice } from "./components/UpdateNotice";
-import { api, onLibraryChanged, onModArrived, type Filters, type Settings } from "./lib/api";
+import { api, onLibraryChanged, onModArrived, type Filters, type Settings, type Theme } from "./lib/api";
 import { t } from "./lib/i18n";
 import { tell } from "./lib/notice";
 import { keep, load } from "./lib/saved";
+import { applyTheme, storedTheme } from "./lib/theme";
 import { useQuery } from "./lib/useQuery";
 import { DownloadsPage } from "./pages/DownloadsPage";
 import { DuplicatesPage } from "./pages/DuplicatesPage";
@@ -20,6 +22,7 @@ import { Vitrine } from "./components/Vitrine";
 import { InstallersPage } from "./pages/InstallersPage";
 import { KeysPage } from "./pages/KeysPage";
 import { OwnedPage } from "./pages/OwnedPage";
+import { PullRequestsPage } from "./pages/PullRequestsPage";
 import { WelcomePage } from "./pages/WelcomePage";
 
 /** Onde a pessoa estava, para recarregar a tela não perder a página nem a busca. */
@@ -54,6 +57,7 @@ export default function App() {
     keep(LIBRARY, { view: tab.current, filters });
   }, [view, filters]);
   const summary = useQuery(api.librarySummary);
+  const pr = usePr();
   const [revision, setRevision] = useState(0);
   const [attention, setAttention] = useState({ removed: 0, keys: 0 });
   const [settings, setSettings] = useState<Settings>({ cardSize: "medium", theme: "grafite", layout: "palco", noScreenshots: false, noBackups: false, noUpdateCheck: false, currency: "", discordStatus: false });
@@ -66,9 +70,26 @@ export default function App() {
   const loaded = summary.data;
   if (loaded && welcome === undefined) setWelcome(!loaded.stores.some((s) => s.connected));
 
+  /** Até lá, `settings` tem o padrão, que não é a escolha da pessoa. */
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [themes, setThemes] = useState<Theme[]>();
   useEffect(() => {
-    api.getSettings().then(setSettings, (e) => setSettingsError(String(e)));
+    api.getSettings().then(
+      (saved) => {
+        setSettings(saved);
+        setSettingsLoaded(true);
+      },
+      (e) => setSettingsError(String(e)),
+    );
+    api.themes().then(setThemes, (e) => setSettingsError(String(e)));
   }, []);
+
+  const theme = settingsLoaded ? themes?.find((item) => item.id === settings.theme) : undefined;
+  useEffect(() => {
+    if (theme) applyTheme(theme);
+  }, [theme]);
+  const [storedScene] = useState(() => storedTheme().scene);
+  const scene = theme ? theme.scene : storedScene;
 
   const { reload } = summary;
   useEffect(
@@ -111,6 +132,13 @@ export default function App() {
     return onModArrived(show);
   }, []);
 
+  // O "Atualizar" do botão direito não passa pelo teclado: o WebView recarrega a tela.
+  // Quem escolhe isso espera o mesmo que o F5, então a busca começa depois da recarga.
+  useEffect(() => {
+    const [page] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+    if (page?.type === "reload") void api.syncLibrary(null).catch(() => {});
+  }, []);
+
   useEffect(() => {
     Promise.all([api.removed(), api.keys()]).then(
       ([removed, keys]) =>
@@ -131,15 +159,19 @@ export default function App() {
     else if (emptied) setView({ page: "library", store: "steam" });
   }, [gone, emptied]);
 
+  // A página guardada pode não existir nesta Arcádia.
+  const unavailable = view.page === "pulls" && pr.state?.available === false;
   useEffect(() => {
-    document.documentElement.dataset.theme = settings.theme;
-  }, [settings.theme]);
+    if (unavailable) setView({ page: "library", store: null });
+  }, [unavailable]);
 
   async function changeSettings(next: Settings) {
     const previous = settings;
     setSettings(next);
     try {
       await api.saveSettings(next);
+      // Se a leitura inicial falhou, a escolha feita agora ainda precisa valer.
+      setSettingsLoaded(true);
       setSettingsError(undefined);
     } catch (e) {
       setSettings(previous);
@@ -173,7 +205,7 @@ export default function App() {
   const vitrine = settings.layout === "vitrine" && !family && (summary.data?.total ?? 0) > 0;
 
   return (
-    <div className={`flex h-full ${side ? "" : "flex-col"}`}>
+    <div className={`flex h-full ${side ? "" : "flex-col"} ${scene ? `scene-${scene}` : ""}`}>
       <TopBar
         side={side}
         onController={() => setController(true)}
@@ -184,13 +216,16 @@ export default function App() {
         search={search}
         onSearch={changeSearch}
         attention={attention}
+        testing={!!pr.state?.available}
       />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       {!welcome && <UpdateNotice />}
+      <PrNotice state={pr.state} reload={pr.reload} />
       {!welcome && <LoginNotice stores={summary.data?.stores ?? []} />}
       <main key={view.page} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         {view.page === "library" && vitrine && !welcome && !search && !opened && !controller && (
           <Vitrine
+            scene={theme?.scene ?? null}
             revision={revision}
             summary={summary.data}
             chosen={view.store}
@@ -242,12 +277,18 @@ export default function App() {
           />
         )}
         {view.page === "report" && <ReportPage />}
+        {view.page === "pulls" && pr.state?.available && <PullRequestsPage state={pr.state} reload={pr.reload} />}
       </main>
       <NoticeBar />
       <NotePrompt />
       </div>
       {controller && (
-        <Vitrine revision={revision} summary={summary.data} onExit={() => setController(false)} />
+        <Vitrine
+          scene={theme?.scene ?? null}
+          revision={revision}
+          summary={summary.data}
+          onExit={() => setController(false)}
+        />
       )}
     </div>
   );

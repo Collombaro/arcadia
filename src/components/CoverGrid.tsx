@@ -107,7 +107,7 @@ export function CoverGrid({ first, loadPage, minWidth, selected, store, remainin
   const rows = layout ? Math.ceil(first.total / layout.columns) : 0;
   const cells = Array.from({ length: end - start }, (_, i) => start + i);
   return (
-    <div className="px-8">
+    <div className="px-gutter">
       <div ref={box} style={{ height: Math.max(0, rows * step - GAP_Y) }}>
         {layout && (
           <ul
@@ -122,7 +122,7 @@ export function CoverGrid({ first, loadPage, minWidth, selected, store, remainin
           >
             {cells.map((index) => {
               const game = pages[Math.floor(index / PAGE_SIZE)]?.[index % PAGE_SIZE];
-              if (!game) return <li key={`vazio-${index}`} className="mb-14 bg-panel" />;
+              if (!game) return <li key={`vazio-${index}`} className="mb-14 rounded-(--cover-radius) bg-panel" />;
               return (
                 <li key={game.id} aria-setsize={first.total} aria-posinset={index + 1}>
                   <button
@@ -133,7 +133,7 @@ export function CoverGrid({ first, loadPage, minWidth, selected, store, remainin
                     aria-pressed={game.id === selected}
                     className="group flex h-full w-full flex-col text-left"
                   >
-                    <span className="relative block min-h-0 w-full flex-1">
+                    <span className="cover relative block min-h-0 w-full flex-1">
                       <Art
                         url={game.coverUrl}
                         wide={game.bannerUrl}

@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "name": "Grafite",
+  "base": "dark",
+  "colors": {
+    "ground": "#151618", "panel": "#1f2124", "raised": "#2b2e32", "line": "#3b3f45", "edge": "#7b828b",
+    "ink": "#f1f2f3", "soft": "#a4a9b0", "accent": "#ffffff", "onAccent": "#111214", "danger": "#ff9b8a"
+  },
+  "font": "archivo", "scene": null, "inset": 0,
+  "title": { "weight": 750, "stretch": 118, "glow": null },
+  "surfaces": {
+    "bar": { "fill": ["#00000000"], "line": null },
+    "panel": { "fill": ["panel"], "line": null, "radius": 0, "shadow": [] },
+    "sheet": { "fill": ["#00000000"], "line": null, "radius": 0, "shadow": [] },
+    "popover": { "fill": ["panel"], "line": "line", "radius": 0, "shadow": [], "blur": 0 },
+    "control": { "fill": ["panel"], "line": null, "radius": 0, "shadow": [] },
+    "selected": { "fill": ["ink"], "ink": "ground" },
+    "button": { "fill": ["accent"], "line": null, "radius": 0, "shadow": [], "ink": "onAccent", "textShadow": null },
+    "field": { "fill": null, "line": null, "radius": 0, "shadow": [] },
+    "tab": { "fill": ["#00000000"], "line": null, "radius": 0, "shadow": [], "mark": "ink" },
+    "cover": { "radius": 0, "shadow": [] }
+  }
+}

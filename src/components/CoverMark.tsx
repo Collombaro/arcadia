@@ -17,7 +17,7 @@ export function CoverMark({ game, store }: { game: Game; store?: Store | null })
   if (!download) {
     if (!game.fresh) return null;
     return (
-      <span className="absolute bottom-0 left-0 bg-accent px-2 py-0.5 text-sm font-semibold text-on-accent">
+      <span className="tag absolute bottom-0 left-0 rounded-tr-(--cover-radius) px-2 py-0.5 text-sm font-semibold">
         {t("Novo")}
       </span>
     );

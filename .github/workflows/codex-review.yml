@@ -1,0 +1,50 @@
+# Pede a revisão do Codex nos pull requests que não são do mantenedor. Nos dele, o Codex
+# já começa sozinho; nos dos outros, só quando alguém com conta no Codex comenta o pedido.
+#
+# `pull_request_target` roda sempre a versão deste arquivo que está na branch padrão, então
+# só vale depois de chegar à main, e um pull request não consegue mudar o que ele faz.
+# Por isso ele enxerga o token, e por isso NUNCA deve baixar nem rodar código do pull request.
+#
+# O token (CODEX_REVIEW_TOKEN) é do mantenedor, só comenta neste repositório e fica no
+# ambiente `codex-review`, liberado apenas para a main.
+name: Codex review
+
+on:
+  pull_request_target:
+    types: [opened, reopened, ready_for_review, synchronize]
+
+permissions: {}
+
+# Commits seguidos viram um pedido só: cada um cancela o que ainda estava na espera.
+concurrency:
+  group: codex-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  request:
+    name: Request Codex review
+    if: >-
+      !github.event.pull_request.draft
+      && github.event.pull_request.user.type == 'User'
+      && github.event.pull_request.user.login != github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: codex-review
+    steps:
+      - name: Esperar os próximos commits
+        if: github.event.action == 'synchronize'
+        run: sleep 300
+      - name: Comentar o pedido
+        env:
+          GH_TOKEN: ${{ secrets.CODEX_REVIEW_TOKEN }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Falta o segredo CODEX_REVIEW_TOKEN no ambiente codex-review."
+            exit 1
+          fi
+          if ! gh api "repos/$REPO/issues/$NUMBER/comments" -f body='@codex review' --silent; then
+            echo "::error::O GitHub recusou o comentário. Confira se o CODEX_REVIEW_TOKEN venceu ou perdeu a permissão."
+            exit 1
+          fi

@@ -49,7 +49,16 @@ const invoke = <T>(command: string, args?: InvokeArgs): Promise<T> =>
 export type Store = "steam" | "gog" | "epic" | "amazon" | "itch" | "manual";
 export type CardSize = "small" | "medium" | "large";
 
-export type Theme = "grafite" | "fliperama" | "vinho" | "gelo";
+export interface Theme {
+  id: string;
+  /** Do app: em português, traduzido na tela com `tb()`. Importado: como está no arquivo. */
+  name: string;
+  imported: boolean;
+  base: "dark" | "light";
+  scene: "meadow" | "aurora" | null;
+  /** Variáveis CSS prontas, geradas pelo Rust. */
+  vars: Record<string, string>;
+}
 export type Layout = "palco" | "estante" | "mesa" | "vitrine" | "painel";
 
 export interface Copy {
@@ -176,6 +185,31 @@ export interface Room {
   freeBytes: number | null;
   downloadBytes: number | null;
   diskBytes: number | null;
+}
+
+export interface RoomCandidate {
+  copyId: number;
+  title: string;
+  store: Store;
+  sizeBytes: number;
+  savesBytes: number;
+  /** O que o disco ganha: o tamanho, menos os saves se eles ficam nele. */
+  freesBytes: number;
+  lastPlayed: string | null;
+  installedAt: string | null;
+  /** Faz parte da proposta. */
+  chosen: boolean;
+}
+
+export interface RoomPlan {
+  drive: string;
+  missingBytes: number;
+  /** Do parado há mais tempo ao mais recente. */
+  candidates: RoomCandidate[];
+  /** Parados, mas sem saves achados. */
+  withoutSaves: string[];
+  /** Parados, mas sem espaço para guardar os saves antes de desinstalar. */
+  savesTooBig: string[];
 }
 
 export interface Comparison {
@@ -455,7 +489,8 @@ export interface FoundStore {
 
 export interface Settings {
   cardSize: CardSize;
-  theme: Theme;
+  /** O `id` de um `Theme`. */
+  theme: string;
   layout: Layout;
   noScreenshots: boolean;
   noBackups: boolean;
@@ -583,6 +618,39 @@ export interface Recap {
   firstDay: string | null;
 }
 
+export interface PrState {
+  /** É a Arcádia Teste. */
+  available: boolean;
+  /** O Client ID está preenchido. */
+  configured: boolean;
+  /** PR desta build. */
+  running: number | null;
+  /** O banco deste PR foi refeito nesta abertura. */
+  recreated: boolean;
+  login: "out" | "waiting" | "in";
+  /** "ABCD-1234", só em "waiting". */
+  loginCode: string | null;
+  /** Por que o último login falhou. */
+  error: string | null;
+  build: null | {
+    /** 0 é a develop. */
+    number: number;
+    /** Vazio para a develop. */
+    title: string;
+    phase: "building" | "downloading" | "ready" | "failed";
+    /** Motivo da falha, ou o que falta para instalar. */
+    error: string | null;
+  };
+}
+
+export interface PullRequest {
+  number: number;
+  title: string;
+  draft: boolean;
+  headSha: string;
+  updatedAt: string;
+}
+
 // Um método por comando de src-tauri/src/commands.rs.
 export const api = {
   setLanguage: (language: string) => invoke<void>("set_language", { language }),
@@ -695,6 +763,8 @@ export const api = {
   /** Devolvem quantos bytes foram liberados, quando dá para medir. */
   uninstall: (copy: number) => invoke<number | null>("uninstall", { copy }),
   archive: (copy: number) => invoke<number | null>("archive", { copy }),
+  /** O que arquivar para a instalação caber. `null` se cabe ou não dá para saber. */
+  makeRoom: (copy: number) => invoke<RoomPlan | null>("make_room", { copy }),
   importFolder: (copy: number, path: string) => invoke<string>("import_folder", { copy, path }),
   restore: (copy: number) => invoke<string>("restore", { copy }),
   bridge: (from: number, to: number) => invoke<string>("bridge", { from, to }),
@@ -732,6 +802,7 @@ export const api = {
   reportDraft: () => invoke<ReportDraft>("report_draft"),
   sendReport: (report: Report) => invoke<void>("send_report", { report }),
   logError: (message: string) => invoke<void>("log_ui_error", { message }),
+  themes: () => invoke<Theme[]>("list_themes"),
   getSettings: () => invoke<Settings>("get_settings"),
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
   checkTools: () => invoke<ToolStatus[]>("check_tools"),
@@ -751,6 +822,15 @@ export const api = {
   cancelLogin: () => invoke<void>("cancel_login"),
   disconnectStore: (store: Store) => invoke<void>("disconnect_store", { store }),
   syncLibrary: (store: Store | null) => invoke<void>("sync_library", { store }),
+  prState: () => invoke<PrState>("pr_state"),
+  prLogin: () => invoke<void>("pr_login"),
+  prLogout: () => invoke<void>("pr_logout"),
+  listPrs: () => invoke<PullRequest[]>("list_prs"),
+  testPr: (number: number, headSha: string) => invoke<void>("test_pr", { number, headSha }),
+  cancelPrBuild: () => invoke<void>("cancel_pr_build"),
+  installPrBuild: () => invoke<void>("install_pr_build"),
+  returnToDevelop: () => invoke<void>("return_to_develop"),
+  openGithub: (page: "login" | "pr" | "run", number: number) => invoke<void>("open_github", { page, number }),
 };
 
 /** Contas, jogos ou o andamento de uma sincronização mudaram. */

@@ -11,7 +11,7 @@ use tokio::sync::{RwLock, RwLockReadGuard};
 
 use crate::db::Database;
 use crate::error::{Error, Result};
-use crate::{demo, local_build, nexus, offline, play, tools};
+use crate::{demo, local_build, nexus, offline, play, pr_builds, tools};
 
 /// O que não pode ser cortado no meio segura a leitura; instalar pede a escrita.
 static GATE: RwLock<()> = RwLock::const_new(());
@@ -71,7 +71,7 @@ const COMMIT: &str = env!("ARCADIA_COMMIT");
 
 pub async fn check(app: &AppHandle) -> Result<Option<Available>> {
     if TEST_BUILDS {
-        let found = local_build::waiting(&local_build::folder(app)?, COMMIT);
+        let found = waiting(app, &local_build::folder(app)?);
         return Ok(found.map(|build| Available {
             version: build.build,
             local: true,
@@ -83,17 +83,28 @@ pub async fn check(app: &AppHandle) -> Result<Option<Available>> {
     }))
 }
 
-fn install_local(app: &AppHandle) -> Result<()> {
-    let folder = local_build::folder(app)?;
-    let Some(build) = local_build::waiting(&folder, COMMIT) else {
-        return Ok(());
-    };
+fn waiting(app: &AppHandle, folder: &std::path::Path) -> Option<local_build::Build> {
+    let installed = app.state::<pr_builds::Shared>().folder_build();
+    local_build::waiting(folder, COMMIT, installed.as_deref())
+}
+
+/// Abre um instalador do PC e fecha o app, se nada impedir. Vale para a pasta de
+/// builds, para a de um PR e para a volta.
+pub fn install_with(app: &AppHandle, open: impl FnOnce() -> Result<()>) -> Result<()> {
     let _gate = GATE.try_write().map_err(|_| working())?;
     idle(app)?;
-    local_build::start(&folder, &build)?;
+    open()?;
     tools::stop_all();
     app.exit(0);
     Ok(())
+}
+
+fn install_local(app: &AppHandle) -> Result<()> {
+    let folder = local_build::folder(app)?;
+    let Some(build) = waiting(app, &folder) else {
+        return Ok(());
+    };
+    install_with(app, || local_build::start(&folder, &build))
 }
 
 fn working() -> Error {

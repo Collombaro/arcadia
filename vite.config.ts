@@ -7,7 +7,19 @@ const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
 export default defineConfig(() => ({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    // O primeiro quadro espera o script, que aplica o tema guardado. O Vite tira
+    // o atributo se ele estiver no index.html.
+    {
+      name: "theme-before-first-paint",
+      transformIndexHtml: {
+        order: "post" as const,
+        handler: (html: string) => html.replace('<script type="module" crossorigin', '$& blocking="render"'),
+      },
+    },
+  ],
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //

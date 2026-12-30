@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 use crate::error::Result;
 use crate::library::Store;
+use crate::themes;
 
 const CARD_SIZE: &str = "library.card_size";
 const THEME: &str = "appearance.theme";
@@ -24,15 +25,15 @@ pub enum CardSize {
     Large,
 }
 
-/// As cores de cada tema ficam em `src/index.css`.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Theme {
-    #[default]
-    Grafite,
-    Fliperama,
-    Vinho,
-    Gelo,
+/// O id de um tema de `themes.rs`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct ThemeId(pub String);
+
+impl Default for ThemeId {
+    fn default() -> Self {
+        Self("grafite".into())
+    }
 }
 
 /// Como a biblioteca se organiza na janela. Os desenhos estão em `layouts/`.
@@ -51,7 +52,7 @@ pub enum Layout {
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
     pub card_size: CardSize,
-    pub theme: Theme,
+    pub theme: ThemeId,
     #[serde(default)]
     pub layout: Layout,
     /// Desliga o print do "Onde parei?".
@@ -151,7 +152,9 @@ pub fn set_vault_dir(conn: &Connection, path: &str) -> Result<()> {
 pub fn load(conn: &Connection) -> Result<Settings> {
     Ok(Settings {
         card_size: read(conn, CARD_SIZE)?,
-        theme: read(conn, THEME)?,
+        theme: Some(read::<ThemeId>(conn, THEME)?)
+            .filter(|theme| themes::exists(&theme.0))
+            .unwrap_or_default(),
         layout: read(conn, LAYOUT)?,
         no_screenshots: read(conn, NO_SHOTS)?,
         no_backups: read(conn, NO_BACKUPS)?,
@@ -163,7 +166,7 @@ pub fn load(conn: &Connection) -> Result<Settings> {
 
 pub fn save(conn: &Connection, settings: &Settings) -> Result<()> {
     write(conn, CARD_SIZE, settings.card_size)?;
-    write(conn, THEME, settings.theme)?;
+    write(conn, THEME, &settings.theme)?;
     write(conn, LAYOUT, settings.layout)?;
     write(conn, NO_SHOTS, settings.no_screenshots)?;
     write(conn, NO_BACKUPS, settings.no_backups)?;
@@ -185,7 +188,7 @@ mod tests {
         assert_eq!(load(&conn).unwrap(), Settings::default());
         let large = Settings {
             card_size: CardSize::Large,
-            theme: Theme::Vinho,
+            theme: ThemeId("vinho".into()),
             layout: Layout::Mesa,
             no_screenshots: true,
             no_backups: true,
@@ -196,6 +199,18 @@ mod tests {
         save(&conn, &large).unwrap();
         save(&conn, &large).unwrap();
         assert_eq!(load(&conn).unwrap(), large);
+        let stored = |value: &str| {
+            conn.execute(
+                "UPDATE settings SET value = ?1 WHERE key = ?2",
+                [value, THEME],
+            )
+            .unwrap();
+            load(&conn).unwrap().theme
+        };
+        // Como o banco já guardava antes dos temas em JSON.
+        assert_eq!(stored(r#""vinho""#).0, "vinho");
+        assert_eq!(stored(r#""nao-existe""#).0, "grafite");
+        assert_eq!(stored("lixo").0, "grafite");
         conn.execute("UPDATE settings SET value = 'lixo'", [])
             .unwrap();
         assert_eq!(load(&conn).unwrap(), Settings::default());

@@ -18,7 +18,7 @@ export function NoticeBar() {
   }, [notice]);
   if (!notice) return null;
   return (
-    <div role="status" className="flex flex-wrap items-baseline gap-x-5 border-t border-line bg-panel px-8 py-3">
+    <div role="status" className="flex flex-wrap items-baseline gap-x-5 strip border-t border-line px-8 py-3">
       <span className={error ? "text-danger" : ""}>{error ?? notice.message}</span>
       {notice.undo && (
         <TextButton
