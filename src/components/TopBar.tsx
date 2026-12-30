@@ -5,7 +5,7 @@ import { useDownloads } from "../lib/downloads";
 import { STORE_NAME } from "../lib/stores";
 import { t } from "../lib/i18n";
 import { Logo } from "./Logo";
-import { ProgressLine, syncText, useSyncIndicator } from "./SyncIndicator";
+import { ProgressLine, SyncPercent, syncText, useSyncIndicator } from "./SyncIndicator";
 
 export type View =
   | { page: "library"; store: Store | null; family?: boolean }
@@ -137,7 +137,7 @@ export function TopBar({ view, onNavigate, summary, searchable, search, onSearch
                 sync.kind === "failed" ? "text-danger" : "text-ink"
               }`}
             >
-              {syncLabel}
+              {sync.kind === "syncing" ? <SyncPercent fraction={sync.fraction} /> : syncLabel}
             </button>
           )}
           {summary && summary.total > 0 && (

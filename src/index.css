@@ -382,7 +382,7 @@ progress::-webkit-progress-value {
 }
 
 /* A porta do logo na abertura. O desenho é o de `Logo`, duas vezes: embaixo com a
-   porta da cor do fundo (apagada), em cima só os dois arcos, que acendem. */
+   porta apagada, em cima só os dois arcos acesos. */
 .opening-off svg path:nth-of-type(n + 2) {
   fill: var(--ground);
 }
@@ -391,19 +391,15 @@ progress::-webkit-progress-value {
   inset: 0;
   color: transparent;
   text-shadow: none;
-  transition: opacity 600ms ease-out;
+}
+/* A luz sobe pela porta com o andamento: `--lit` vai de 0 a 1. A porta ocupa 73% da
+   altura do desenho. */
+.opening-light svg {
+  clip-path: inset(calc(100% - var(--lit) * 73.2%) 0 0 0);
+  transition: clip-path 300ms linear;
 }
 .opening-light svg path:first-of-type {
   opacity: 0;
-}
-/* Enquanto espera, a luz oscila: uma loja demorada não pode parecer travamento. */
-.opening-breath {
-  animation: opening-breath 1.6s ease-in-out infinite alternate;
-}
-@keyframes opening-breath {
-  to {
-    opacity: 0.85;
-  }
 }
 .opening,
 .opening-content {
@@ -420,9 +416,8 @@ progress::-webkit-progress-value {
 @media (prefers-reduced-motion: reduce) {
   .opening,
   .opening-content,
-  .opening-light {
+  .opening-light svg {
     transition: none;
-    animation: none;
   }
   .opening-leaving .opening-content {
     transform: none;

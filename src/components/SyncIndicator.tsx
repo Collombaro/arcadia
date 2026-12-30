@@ -2,13 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import type { LibrarySummary, Store } from "../lib/api";
 import { t } from "../lib/i18n";
 import { STORE_NAME } from "../lib/stores";
-import { nextRound, position, type SyncRound } from "../lib/syncRound";
+import { useOverall } from "../lib/syncProgress";
+import { nextRound, type SyncRound } from "../lib/syncRound";
 
 /** Quanto tempo o "Sincronizado" fica. */
 const DONE_STAYS = 4000;
+const NO_STEPS: SyncRound["steps"] = [];
 
 export type Indicator =
-  | { kind: "syncing"; n: number; total: number; only: Store; fraction: number }
+  | { kind: "syncing"; fraction: number }
   | { kind: "done" }
   | { kind: "failed"; stores: Store[] };
 
@@ -32,10 +34,8 @@ export function useSyncIndicator(summary?: LibrarySummary): Indicator | undefine
     return () => clearTimeout(timer);
   }, [done]);
 
-  if (round?.running) {
-    const total = round.members.length;
-    return { kind: "syncing", n: position(round.done, total), total, only: round.members[0], fraction: round.done / total };
-  }
+  const fraction = useOverall(round?.steps ?? NO_STEPS);
+  if (round?.running) return { kind: "syncing", fraction };
   if (round && round.failed.length > 0) return { kind: "failed", stores: round.failed };
   return done ? { kind: "done" } : undefined;
 }
@@ -49,9 +49,16 @@ export function failureText(stores: Store[]): string {
 export function syncText(sync: Indicator): string {
   if (sync.kind === "done") return t("Sincronizado");
   if (sync.kind === "failed") return failureText(sync.stores);
-  return sync.total === 1
-    ? t("Sincronizando {store}", { store: STORE_NAME[sync.only] })
-    : t("Sincronizando {n} de {m}", { n: sync.n, m: sync.total });
+  return t("Sincronizando");
+}
+
+/** "Sincronizando 43%". O número não é lido em voz alta a cada ponto. */
+export function SyncPercent({ fraction }: { fraction: number }) {
+  return (
+    <>
+      {t("Sincronizando")} <span aria-hidden="true">{Math.floor(fraction * 100)}%</span>
+    </>
+  );
 }
 
 /** Linha de progresso de 2 px. Quem usa diz onde ela fica. */

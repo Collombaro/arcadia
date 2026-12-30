@@ -8,8 +8,6 @@ export const TEXTS: [string, string, string][] = [
   ["A atualização começa quando a sincronização terminar.", "The update starts when syncing finishes.", "La actualización empieza cuando termine la sincronización."],
   ["A Arcádia foi atualizada para a versão {version}.", "Arcádia was updated to version {version}.", "Arcádia se actualizó a la versión {version}."],
   ["Atualizada para a versão {version}", "Updated to version {version}", "Actualizada a la versión {version}"],
-  ["Sincronizando {n} de {m}", "Syncing {n} of {m}", "Sincronizando {n} de {m}"],
-  ["Sincronizando {store}", "Syncing {store}", "Sincronizando {store}"],
   ["Sincronizado", "Synced", "Sincronizado"],
   ["{store} não sincronizou", "{store} didn't sync", "{store} no se sincronizó"],
   ["{count} lojas não sincronizaram", "{count} stores didn't sync", "{count} tiendas no se sincronizaron"],
