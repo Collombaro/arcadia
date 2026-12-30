@@ -1,5 +1,5 @@
-//! Os mods que já estão instalados, para mostrar. A Arcádia só lê: não instala, não
-//! liga nem desliga.
+//! Os mods que já estão instalados, para mostrar, e onde procurar outros. A Arcádia só
+//! lê: não instala, não liga nem desliga. Os downloads do Nexus ficam em `nexus.rs`.
 //!
 //! Três origens: a Oficina Steam, o que o Vortex (Nexus Mods) colocou na pasta do
 //! jogo e, no Minecraft, as instâncias do aplicativo do CurseForge.
@@ -8,13 +8,15 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
 use rusqlite::{Connection, OptionalExtension};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
+use tauri_plugin_opener::OpenerExt;
 
 use crate::db::Database;
 use crate::error::{Error, Result};
 use crate::library::normalize_title;
+use crate::nexus;
 use crate::stores::{HTTP, vdf};
 
 const DETAILS: &str =
@@ -284,15 +286,37 @@ fn scan(title: &str, copies: &[Installed], instances: Option<&Path>) -> Vec<Mod>
     mods
 }
 
+/// A pasta das instâncias de Minecraft do CurseForge.
+fn instances() -> Option<PathBuf> {
+    std::env::var_os("USERPROFILE")
+        .map(|home| PathBuf::from(home).join("curseforge/minecraft/Instances"))
+}
+
+/// O jogo tem algum mod, baixado ou instalado? Não usa a rede.
+pub async fn any(app: &AppHandle, group: i64) -> Result<bool> {
+    let (title, copies) = {
+        let db = app.state::<Database>();
+        let conn = db.lock();
+        if !nexus::list(&conn, Some(group))?.is_empty() {
+            return Ok(true);
+        }
+        installed(&conn, group)?
+    };
+    if copies.is_empty() {
+        return Ok(false);
+    }
+    let found = tauri::async_runtime::spawn_blocking(move || {
+        !scan(&title, &copies, instances().as_deref()).is_empty()
+    });
+    Ok(found.await?)
+}
+
 pub async fn of_game(app: &AppHandle, group: i64) -> Result<Vec<Mod>> {
     let db = app.state::<Database>();
     let (title, copies) = installed(&db.lock(), group)?;
-    let mut mods = tauri::async_runtime::spawn_blocking(move || {
-        let instances = std::env::var_os("USERPROFILE")
-            .map(|home| PathBuf::from(home).join("curseforge/minecraft/Instances"));
-        scan(&title, &copies, instances.as_deref())
-    })
-    .await?;
+    let mut mods =
+        tauri::async_runtime::spawn_blocking(move || scan(&title, &copies, instances().as_deref()))
+            .await?;
     let ids: Vec<String> = mods.iter().filter_map(|m| m.workshop.clone()).collect();
     let mut names = cached_names(&db.lock(), &ids)?;
     let unknown: Vec<String> = ids
@@ -320,6 +344,67 @@ pub async fn of_game(app: &AppHandle, group: i64) -> Result<Vec<Mod>> {
     }
     mods.sort_by_cached_key(|m| (m.source as u8, m.instance.clone(), m.name.to_lowercase()));
     Ok(mods)
+}
+
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Site {
+    Workshop,
+    Nexus,
+    Curseforge,
+}
+
+/// Os jogos do CurseForge, com o endereço de cada um lá.
+const CURSEFORGE: &[(&str, &str)] = &[
+    ("american truck simulator", "american-truck-simulator"),
+    ("ark survival ascended", "ark-survival-ascended"),
+    ("hogwarts legacy", "hogwarts-legacy"),
+    ("hytale", "hytale"),
+    ("inzoi", "inzoi"),
+    ("kerbal space program", "kerbal"),
+    ("minecraft", "minecraft"),
+    ("minecraft bedrock edition", "minecraft-bedrock"),
+    ("minecraft dungeons", "minecraft-dungeons"),
+    ("minecraft java edition", "minecraft"),
+    ("palworld", "palworld"),
+    ("pubg battlegrounds", "pubg-battlegrounds"),
+    ("runescape dragonwilds", "runescape-dragonwilds"),
+    ("starcraft ii", "sc2"),
+    ("stardew valley", "stardewvalley"),
+    ("terraria", "terraria"),
+    ("the sims 4", "sims4"),
+    ("world of tanks", "worldoftanks"),
+    ("world of warcraft", "wow"),
+];
+
+/// A página do jogo no CurseForge, ou a lista de jogos dele.
+fn curseforge_page(title: &str) -> String {
+    let title = normalize_title(title);
+    let slug = CURSEFORGE
+        .iter()
+        .find(|(name, _)| *name == title)
+        .map_or("games", |(_, slug)| slug);
+    format!("https://www.curseforge.com/{slug}")
+}
+
+pub async fn open_site(app: &AppHandle, group: i64, site: Site) -> Result<()> {
+    if matches!(site, Site::Nexus) {
+        return nexus::open_game(app, group).await;
+    }
+    let (title, copies) = installed(&app.state::<Database>().lock(), group)?;
+    let page = match site {
+        Site::Workshop => {
+            let appid = copies
+                .iter()
+                .find(|(store, id, _)| store == "steam" && id.bytes().all(|b| b.is_ascii_digit()));
+            match appid {
+                Some((_, id, _)) => format!("https://steamcommunity.com/app/{id}/workshop/"),
+                None => "https://steamcommunity.com/workshop/".to_owned(),
+            }
+        }
+        _ => curseforge_page(&title),
+    };
+    Ok(app.opener().open_url(page, None::<&str>)?)
 }
 
 #[cfg(test)]
@@ -374,6 +459,15 @@ mod tests {
         let minecraft = scan("Minecraft", &[], Some(&instances));
         assert_eq!(minecraft.len(), 2);
         assert_eq!(minecraft[0].instance.as_deref(), Some("Meu pack"));
+    }
+
+    #[test]
+    fn knows_the_curseforge_page_of_a_game() {
+        assert_eq!(
+            curseforge_page("The Sims™ 4"),
+            "https://www.curseforge.com/sims4"
+        );
+        assert_eq!(curseforge_page("Hades"), "https://www.curseforge.com/games");
     }
 
     #[test]

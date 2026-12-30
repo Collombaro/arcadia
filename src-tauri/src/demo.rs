@@ -176,6 +176,15 @@ pub fn seed(conn: &mut Connection) -> Result<()> {
         )?;
     }
     grouping::regroup(&tx)?;
+    // Mods inventados: um baixando, um guardado, um que falhou e um sem jogo.
+    tx.execute_batch(
+        "INSERT INTO nexus_games (domain, game_id) VALUES ('witcher3', 292030);
+         INSERT INTO mod_downloads (domain, mod_id, file_id, game_name, name, label, version, file, state, error, done_bytes, total_bytes) VALUES
+             ('witcher3', 1, 1, 'The Witcher 3', 'Mapa detalhado', 'Mapa detalhado', '2.1', 'mapa.zip', 'done', NULL, 48234496, 48234496),
+             ('witcher3', 2, 2, 'The Witcher 3', 'Texturas de Velen', 'Texturas 4K', '1.0', 'texturas.7z', 'running', NULL, 891289600, 2147483648),
+             ('witcher3', 3, 3, 'The Witcher 3', 'Menu rápido', 'Menu rápido', '3.4', 'menu.zip', 'failed', 'O arquivo veio incompleto. Baixe de novo pelo site.', 0, 1048576),
+             ('outro', 4, 4, 'Outro jogo', 'Trilha nova', 'Trilha nova', '1.2', 'trilha.zip', 'done', NULL, 73400320, 73400320);",
+    )?;
     // Durações, conquistas, compras e sessões espalhadas, para as telas novas.
     tx.execute_batch(
         "UPDATE games SET beat_minutes = 300 + (id % 37) * 60;

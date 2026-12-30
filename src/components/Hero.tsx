@@ -7,6 +7,7 @@ import { t } from "../lib/i18n";
 import { tell } from "../lib/notice";
 import { STORE_NAME } from "../lib/stores";
 import { useGameAction } from "../lib/useGameAction";
+import { useHasMods } from "../lib/useHasMods";
 import { AchievementsPanel } from "./AchievementsPanel";
 import { Art } from "./Art";
 import { CoverPicker } from "./CoverPicker";
@@ -156,9 +157,11 @@ export function Hero({ game, store, revision, onJoined, onBack, stacked }: Props
       }
     });
 
+  // Sem mods, o caminho para procurar um fica no menu.
+  const hasMods = useHasMods(game.id, revision);
   const more: MenuItem[] = [
     { label: t("Requisitos"), run: () => toggle("requirements") },
-    ...(isInstalled(game) ? [{ label: "Mods", run: () => toggle("mods") }] : []),
+    ...(isInstalled(game) && !hasMods ? [{ label: "Mods", run: () => toggle("mods") }] : []),
     ...(dlcs.length ? [{ label: t("Conteúdo adicional ({length})", { length: dlcs.length }), run: () => setManaging("extras") }] : []),
     { label: t("Escrever uma nota"), run: () => setWriting(true) },
     { label: t("Trocar capa"), run: () => setCovering(true) },
@@ -215,6 +218,11 @@ export function Hero({ game, store, revision, onJoined, onBack, stacked }: Props
             {hasAchievements && (
               <TextButton open={panel === "achievements"} onClick={() => toggle("achievements")}>
                 {t("Conquistas")}
+              </TextButton>
+            )}
+            {hasMods && (
+              <TextButton open={panel === "mods"} onClick={() => toggle("mods")}>
+                Mods
               </TextButton>
             )}
             {isInstalled(game) && (
@@ -274,7 +282,7 @@ export function Hero({ game, store, revision, onJoined, onBack, stacked }: Props
         {panel === "achievements" && (
           <AchievementsPanel group={game.id} store={store} revision={revision} onClose={() => setPanel(undefined)} />
         )}
-        {panel === "mods" && <ModsPanel key={game.id} group={game.id} onClose={() => setPanel(undefined)} />}
+        {panel === "mods" && <ModsPanel key={game.id} group={game.id} steam={own?.some((copy) => copy.store === "steam") ?? false} onClose={() => setPanel(undefined)} />}
         {panel === "news" && (
           <NewsPanel
             key={game.id}

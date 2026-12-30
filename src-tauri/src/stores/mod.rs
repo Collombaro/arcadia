@@ -134,7 +134,7 @@ fn opens(_scheme: &str) -> bool {
 
 /// O programa de um comando do registro: `"C:\\Loja\\loja.exe" "%1"`.
 #[cfg(any(windows, test))]
-fn program(command: &str) -> Option<std::path::PathBuf> {
+pub(crate) fn program(command: &str) -> Option<std::path::PathBuf> {
     let command = command.trim();
     let path = match command.strip_prefix('"') {
         Some(rest) => rest.split('"').next()?,

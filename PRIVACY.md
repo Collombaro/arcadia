@@ -22,12 +22,13 @@ Arcádia is a personal, non-profit project maintained by [Collombaro](https://gi
 | Steam | The game's Steam number or, for a game from another store, its name | When you open **What changed** or a game's requirements |
 | The Discord app on your PC, which shows it on your profile | The game's name and when it was opened | Only with the status turned on in **Settings** |
 | Steam | The numbers of the installed Workshop items, to get their names | When you open a game's **Mods** |
+| [Nexus Mods](https://www.nexusmods.com) | Your Nexus key, the Arcádia version and the mod you chose to download; and a request for their list of games | When you connect Nexus, when you click **Mod Manager Download** on the site and when you look for a game's mods there |
 | [PCGamingWiki](https://www.pcgamingwiki.com) | The game you are comparing | When you compare copies of a game |
 | The Arcádia server, which emails the maintainer | What you write in **Report a problem**, the contact if you fill it in, the app and Windows versions and the latest errors, with your user folder hidden | Only when you send a report. The screen shows everything before |
 
 Every connection also shows your IP address to the other side, as with any internet access. The Arcádia server does not record who asked for game data; the address stays only in memory, for as long as the request limit needs it. Reports are not stored on the server: see [the server guide](server/README.md).
 
-Passwords are typed on the store's own page and never reach Arcádia. Sign-in tokens are kept in Windows Credential Manager.
+Passwords are typed on the store's own page and never reach Arcádia. Sign-in tokens and the Nexus key are kept in Windows Credential Manager.
 
 ## The website
 

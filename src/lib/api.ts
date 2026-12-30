@@ -270,6 +270,32 @@ export interface Mod {
   instance: string | null;
 }
 
+export type ModSite = "workshop" | "nexus" | "curseforge";
+
+/** Um mod do Nexus que a Arcádia baixou, ou está baixando. */
+export interface ModDownload {
+  id: number;
+  /** O jogo da biblioteca, se a Arcádia souber qual é. */
+  group: number | null;
+  game: string;
+  name: string | null;
+  label: string | null;
+  version: string | null;
+  state: "running" | "done" | "failed";
+  error: string | null;
+  doneBytes: number;
+  totalBytes: number | null;
+}
+
+export interface NexusStatus {
+  /** Fica de fora das versões públicas até a Arcádia ser registrada no Nexus. */
+  available: boolean;
+  name: string | null;
+  premium: boolean;
+  /** Quem abre os links do botão "Mod Manager Download". */
+  handler: { ours: boolean; other: string | null };
+}
+
 export interface Memory {
   shot: string | null;
   notes: { id: number; at: string; note: string }[];
@@ -632,7 +658,24 @@ export const api = {
     invoke<Game | null>("random_game", { filter, except }),
   recap: (period: Period, back: number) => invoke<Recap>("recap", { period, back }),
   mods: (id: number) => invoke<Mod[]>("mods", { id }),
+  /** Baixados ou instalados. Olha só o banco e o disco. */
+  hasMods: (id: number) => invoke<boolean>("has_mods", { id }),
   openWorkshop: (item: string) => invoke<void>("open_workshop", { item: Number(item) }),
+  openModSite: (id: number, site: ModSite) => invoke<void>("open_mod_site", { id, site }),
+  /** De um jogo ou, sem ele, todos. */
+  modDownloads: (id: number | null) => invoke<ModDownload[]>("mod_downloads", { id }),
+  /** Diz de qual jogo são os mods. Recebe uma versão dele. */
+  assignMod: (id: number, version: number) => invoke<void>("assign_mod", { id, version }),
+  discardMod: (id: number) => invoke<void>("discard_mod", { id }),
+  revealMod: (id: number) => invoke<void>("reveal_mod", { id }),
+  openModPage: (id: number) => invoke<void>("open_mod_page", { id }),
+  /** O link do Nexus que acabou de chegar. Só responde uma vez por link. */
+  modArrival: () => invoke<{ error: string | null } | null>("mod_arrival"),
+  nexusStatus: () => invoke<NexusStatus>("nexus_status"),
+  connectNexus: (key: string) => invoke<void>("connect_nexus", { key }),
+  disconnectNexus: () => invoke<void>("disconnect_nexus"),
+  receiveNexusLinks: (on: boolean) => invoke<void>("receive_nexus_links", { on }),
+  openNexusKeys: () => invoke<void>("open_nexus_keys"),
   importLibrary: (source: ImportSource) => invoke<Imported | null>("import_library", { source }),
   news: (id: number) => invoke<News>("news", { id }),
   openNews: (url: string) => invoke<void>("open_news", { url }),
@@ -813,5 +856,16 @@ export function onPlayingChanged(callback: () => void): () => void {
 
 export function onVaultChanged(callback: () => void): () => void {
   const unlisten = listen("offline-changed", callback);
+  return () => void unlisten.then((stop) => stop());
+}
+
+export function onModsChanged(callback: () => void): () => void {
+  const unlisten = listen("mods-changed", callback);
+  return () => void unlisten.then((stop) => stop());
+}
+
+/** Chegou um link do Nexus. */
+export function onModArrived(callback: () => void): () => void {
+  const unlisten = listen("mod-arrived", callback);
   return () => void unlisten.then((stop) => stop());
 }

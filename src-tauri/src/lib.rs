@@ -27,6 +27,8 @@ mod memory;
 mod metadata;
 mod mods;
 mod news;
+mod nexus;
+mod nxm;
 mod offline;
 mod play;
 mod pr_builds;
@@ -61,11 +63,12 @@ pub fn run() {
     // Primeiro plugin, como a documentação pede. O diagnóstico roda à parte,
     // mesmo com o app aberto.
     if diagnostics.is_none() {
-        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
                 let _ = window.set_focus();
             }
+            nexus::receive(app, args);
         }));
     }
 
@@ -149,6 +152,8 @@ pub fn run() {
                 steam_downloads::start(app.handle());
                 installs::watch(app.handle(), &window);
                 pr_builds::start(app.handle());
+                nexus::recover(&app.state::<Database>().lock())?;
+                nexus::receive(app.handle(), std::env::args());
             }
             Ok(())
         })
@@ -180,7 +185,20 @@ pub fn run() {
             commands::pick_cover,
             commands::requirements,
             commands::mods,
+            commands::has_mods,
             commands::open_workshop,
+            commands::open_mod_site,
+            commands::mod_downloads,
+            commands::assign_mod,
+            commands::discard_mod,
+            commands::reveal_mod,
+            commands::open_mod_page,
+            commands::mod_arrival,
+            commands::nexus_status,
+            commands::connect_nexus,
+            commands::disconnect_nexus,
+            commands::receive_nexus_links,
+            commands::open_nexus_keys,
             commands::news,
             commands::open_news,
             commands::achievements,

@@ -11,7 +11,7 @@ use tokio::sync::{RwLock, RwLockReadGuard};
 
 use crate::db::Database;
 use crate::error::{Error, Result};
-use crate::{demo, local_build, offline, play, pr_builds, tools};
+use crate::{demo, local_build, nexus, offline, play, pr_builds, tools};
 
 /// O que não pode ser cortado no meio segura a leitura; instalar pede a escrita.
 static GATE: RwLock<()> = RwLock::const_new(());
@@ -134,7 +134,7 @@ fn idle(app: &AppHandle) -> Result<()> {
         |row| row.get(0),
     )?;
     let vault = offline::job(&app.state::<offline::OfflineState>()).running();
-    refuse(playing, queued || vault)
+    refuse(playing, queued || vault || nexus::busy())
 }
 
 /// Baixa, confere a assinatura e instala. No Windows o app fecha e o instalador o
