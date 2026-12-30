@@ -9,6 +9,7 @@ use tauri_plugin_opener::OpenerExt;
 
 use crate::achievements::{self, AchievementsState};
 use crate::backup;
+use crate::bandwidth;
 use crate::compare;
 use crate::credentials::{self, SystemVault};
 use crate::db::{self, Database};
@@ -770,7 +771,15 @@ pub fn download_rules(db: State<'_, Database>) -> Result<settings::Downloads> {
 
 #[tauri::command(async)]
 pub fn save_download_rules(db: State<'_, Database>, rules: settings::Downloads) -> Result<()> {
-    settings::save_downloads(&db.lock(), &rules)
+    settings::save_downloads(&db.lock(), &rules)?;
+    bandwidth::set_limit(rules.speed_limit);
+    Ok(())
+}
+
+/// Se o PC já usa um proxy, caso em que o limite de velocidade não é aplicado.
+#[tauri::command(async)]
+pub fn system_proxy() -> bool {
+    bandwidth::system_proxy()
 }
 
 /// A pasta de instalação de cada loja que a Arcádia instala.

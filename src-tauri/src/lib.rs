@@ -2,6 +2,7 @@
 
 mod achievements;
 mod backup;
+mod bandwidth;
 mod commands;
 mod compare;
 mod credentials;
@@ -246,6 +247,7 @@ pub fn run() {
             commands::import_library,
             commands::download_rules,
             commands::save_download_rules,
+            commands::system_proxy,
             commands::install_dirs,
             commands::set_install_dir,
             commands::compare_copies,

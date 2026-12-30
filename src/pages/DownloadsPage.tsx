@@ -209,6 +209,7 @@ function Row({ item, run, onOpen, onFree }: RowProps) {
 function Rules() {
   const load = useCallback(() => api.downloadRules(), []);
   const { data, error, reload } = useQuery(load);
+  const { data: proxy } = useQuery(useCallback(() => api.systemProxy(), []));
   const [failure, setFailure] = useState<string>();
   if (!data) return error ? <ErrorText>{error}</ErrorText> : null;
 
@@ -217,6 +218,20 @@ function Rules() {
     api.saveDownloadRules(rules).then(reload, (e) => setFailure(String(e)));
   }
   const window = data.window;
+
+  function saveSpeed(field: HTMLInputElement) {
+    if (!data?.speedLimit) return;
+    const shown = String(Number((data.speedLimit / 1024).toFixed(2)));
+    if (field.value === shown) return;
+    if (!field.value) {
+      field.value = shown;
+      return;
+    }
+    const speedLimit = Math.round(Math.max(Number(field.value), 0.2) * 1024);
+    // Sem mudança no salvo, o campo não é recriado: volta a mostrar o valor.
+    if (speedLimit === data.speedLimit) field.value = shown;
+    else save({ ...data, speedLimit });
+  }
 
   return (
     <Section title={t("Quando baixar")} hint={t("Vale para Epic, GOG e Amazon.")}>
@@ -256,6 +271,33 @@ function Rules() {
               className="field"
             />
           </label>
+        </div>
+      )}
+      <label className="flex items-center gap-3 pb-2">
+        <input
+          type="checkbox"
+          checked={data.speedLimit !== null}
+          onChange={(e) => save({ ...data, speedLimit: e.target.checked ? 5 * 1024 : null })}
+        />
+        {t("Limitar a velocidade")}
+      </label>
+      {data.speedLimit !== null && (
+        <div className="pb-2">
+          <label>
+            <input
+              key={data.speedLimit}
+              type="number"
+              min={0.2}
+              step="any"
+              aria-label={t("Limite em MB/s")}
+              defaultValue={Number((data.speedLimit / 1024).toFixed(2))}
+              onBlur={(e) => saveSpeed(e.target)}
+              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+              className="field w-24"
+            />{" "}
+            MB/s
+          </label>
+          {proxy && <p className="pt-1 text-sm text-soft">{t("Este PC já usa um proxy, então o limite não é aplicado.")}</p>}
         </div>
       )}
       {failure && <ErrorText>{failure}</ErrorText>}

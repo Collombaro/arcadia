@@ -257,17 +257,23 @@ impl Tool {
 
     /// Como `run_logged_in`, entregando cada linha da saída enquanto a CLI roda.
     /// `stop` é consultado a cada segundo; quando responde sim, a CLI e tudo o que ela
-    /// abriu são encerrados e o resultado é `None`.
+    /// abriu são encerrados e o resultado é `None`. Com `proxy`, a CLI baixa por ele.
     pub async fn stream<R: Runtime>(
         self,
         app: &AppHandle<R>,
         args: &[&str],
+        proxy: Option<String>,
         mut on_line: impl FnMut(&str),
         mut stop: impl FnMut() -> bool,
     ) -> Result<Option<bool>> {
         let session = Session::open(self, self.config_dir(app)?).await?;
-        let (mut events, child) = self
-            .command(app, args)?
+        let mut command = self.command(app, args)?;
+        if let Some(proxy) = proxy {
+            for name in ["HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"] {
+                command = command.env(name, &proxy);
+            }
+        }
+        let (mut events, child) = command
             .set_process_group(true)
             .spawn()
             .map_err(|e| self.fail(e))?;

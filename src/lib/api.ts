@@ -324,6 +324,8 @@ export interface DownloadRules {
   /** Início e fim, em minutos desde a meia-noite. */
   window: [number, number] | null;
   pauseWhilePlaying: boolean;
+  /** Em KB/s. `null`: sem limite. */
+  speedLimit: number | null;
 }
 
 export interface DiskEntry {
@@ -728,6 +730,7 @@ export const api = {
   disk: () => invoke<DiskEntry[]>("disk"),
   downloadRules: () => invoke<DownloadRules>("download_rules"),
   saveDownloadRules: (rules: DownloadRules) => invoke<void>("save_download_rules", { rules }),
+  systemProxy: () => invoke<boolean>("system_proxy"),
   installDirs: () => invoke<[Store, string][]>("install_dirs"),
   setInstallDir: (store: Store, path: string) => invoke<void>("set_install_dir", { store, path }),
   removed: () => invoke<Removed[]>("removed"),

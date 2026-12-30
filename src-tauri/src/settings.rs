@@ -3,6 +3,7 @@
 use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
+use crate::bandwidth;
 use crate::error::Result;
 use crate::library::Store;
 use crate::themes;
@@ -79,6 +80,9 @@ pub struct Downloads {
     /// Início e fim, em minutos desde a meia-noite. `None`: a qualquer hora.
     pub window: Option<(u32, u32)>,
     pub pause_while_playing: bool,
+    /// Limite de velocidade em KB/s. `None`: sem limite.
+    #[serde(default)]
+    pub speed_limit: Option<u32>,
 }
 
 const DOWNLOADS: &str = "downloads.rules";
@@ -88,10 +92,13 @@ pub fn downloads(conn: &Connection) -> Result<Downloads> {
     Ok(saved.unwrap_or(Downloads {
         window: None,
         pause_while_playing: true,
+        speed_limit: None,
     }))
 }
 
 pub fn save_downloads(conn: &Connection, rules: &Downloads) -> Result<()> {
+    let mut rules = rules.clone();
+    rules.speed_limit = rules.speed_limit.map(|kb| kb.max(bandwidth::MIN_KB));
     write(conn, DOWNLOADS, rules)
 }
 
@@ -214,5 +221,21 @@ mod tests {
         conn.execute("UPDATE settings SET value = 'lixo'", [])
             .unwrap();
         assert_eq!(load(&conn).unwrap(), Settings::default());
+    }
+
+    #[test]
+    fn reads_download_rules_saved_without_a_speed_limit() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Database::open(&dir.path().join("t.db")).unwrap();
+        let conn = db.lock();
+        let old = serde_json::json!({ "window": [60, 420], "pauseWhilePlaying": false });
+        write(&conn, DOWNLOADS, old).unwrap();
+        let mut rules = downloads(&conn).unwrap();
+        assert_eq!(rules.window, Some((60, 420)));
+        assert_eq!(rules.speed_limit, None);
+        rules.speed_limit = Some(1);
+        save_downloads(&conn, &rules).unwrap();
+        let saved = downloads(&conn).unwrap().speed_limit;
+        assert_eq!(saved, Some(bandwidth::MIN_KB));
     }
 }
