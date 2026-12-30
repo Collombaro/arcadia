@@ -133,11 +133,11 @@ export function TopBar({ view, onNavigate, summary, searchable, search, onSearch
               type="button"
               onClick={() => onNavigate({ page: "integrations" })}
               title={syncLabel}
-              className={`text-narrow truncate ${side ? "max-w-full text-left text-sm" : "min-w-0 self-center max-[1149px]:max-w-40"} ${
+              className={`text-narrow truncate ${side ? "max-w-full text-left text-sm" : "min-w-0 self-center max-[1149px]:max-w-48"} ${
                 sync.kind === "failed" ? "text-danger" : "text-ink"
               }`}
             >
-              {sync.kind === "syncing" ? <SyncPercent fraction={sync.fraction} /> : syncLabel}
+              {sync.kind === "syncing" ? <SyncPercent store={sync.store} fraction={sync.fraction} /> : syncLabel}
             </button>
           )}
           {summary && summary.total > 0 && (

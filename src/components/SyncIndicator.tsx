@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { LibrarySummary, Store } from "../lib/api";
 import { t } from "../lib/i18n";
 import { STORE_NAME } from "../lib/stores";
-import { useOverall } from "../lib/syncProgress";
+import { current, useOverall } from "../lib/syncProgress";
 import { nextRound, type SyncRound } from "../lib/syncRound";
 
 /** Quanto tempo o "Sincronizado" fica. */
@@ -10,7 +10,7 @@ const DONE_STAYS = 4000;
 const NO_STEPS: SyncRound["steps"] = [];
 
 export type Indicator =
-  | { kind: "syncing"; fraction: number }
+  | { kind: "syncing"; store?: Store; fraction: number }
   | { kind: "done" }
   | { kind: "failed"; stores: Store[] };
 
@@ -35,7 +35,7 @@ export function useSyncIndicator(summary?: LibrarySummary): Indicator | undefine
   }, [done]);
 
   const fraction = useOverall(round?.steps ?? NO_STEPS);
-  if (round?.running) return { kind: "syncing", fraction };
+  if (round?.running) return { kind: "syncing", store: current(round.steps), fraction };
   if (round && round.failed.length > 0) return { kind: "failed", stores: round.failed };
   return done ? { kind: "done" } : undefined;
 }
@@ -49,14 +49,17 @@ export function failureText(stores: Store[]): string {
 export function syncText(sync: Indicator): string {
   if (sync.kind === "done") return t("Sincronizado");
   if (sync.kind === "failed") return failureText(sync.stores);
-  return t("Sincronizando");
+  return syncingText(sync.store);
 }
 
-/** "Sincronizando 43%". O número não é lido em voz alta a cada ponto. */
-export function SyncPercent({ fraction }: { fraction: number }) {
+const syncingText = (store?: Store) => (store ? t("Sincronizando {store}", { store: STORE_NAME[store] }) : t("Sincronizando"));
+
+/** "Sincronizando Epic, 43%". O número não é lido em voz alta a cada ponto. */
+export function SyncPercent({ store, fraction }: { store?: Store; fraction: number }) {
   return (
     <>
-      {t("Sincronizando")} <span aria-hidden="true">{Math.floor(fraction * 100)}%</span>
+      {syncingText(store)}
+      <span aria-hidden="true">, {Math.floor(fraction * 100)}%</span>
     </>
   );
 }

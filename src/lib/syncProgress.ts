@@ -35,6 +35,9 @@ export function overall(steps: Step[], elapsed: number, usual: Durations): numbe
   return steps.some((step) => step.state === "syncing") ? Math.min(fraction, 0.99) : 1;
 }
 
+/** A loja mostrada: elas sincronizam juntas, e vale a primeira que ainda não terminou. */
+export const current = (steps: Step[]): Store | undefined => steps.find((step) => step.state === "syncing")?.store;
+
 /** Muda no máximo uma vez por ponto percentual, e nunca volta atrás na mesma rodada. */
 export function useOverall(steps: Step[]): number {
   const [percent, setPercent] = useState(0);

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { api } from "../lib/api";
 import { t } from "../lib/i18n";
-import { useOverall, type Step } from "../lib/syncProgress";
+import { current, useOverall, type Step } from "../lib/syncProgress";
 import { openingState, type OpeningState } from "../lib/syncRound";
 import { Logo } from "./Logo";
 import { failureText, ProgressLine, SyncPercent } from "./SyncIndicator";
@@ -115,7 +115,7 @@ export function Opening({ updated, onFinished, onLeaving, onDone }: Props) {
         <p role="status" className={`text-narrow mt-6 min-h-6 ${result === "failed" ? "text-danger" : "text-soft"}`}>
           {updated && t("Atualizada para a versão {version}", { version: updated })}
           {updated && (syncing || status) && ". "}
-          {syncing ? <SyncPercent fraction={progress} /> : status}
+          {syncing ? <SyncPercent store={current(state.steps)} fraction={progress} /> : status}
         </p>
         <ProgressLine fraction={fraction} className={`mt-3 w-56 ${syncing || status ? "" : "invisible"}`} />
       </div>

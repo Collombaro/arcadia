@@ -392,11 +392,25 @@ progress::-webkit-progress-value {
   color: transparent;
   text-shadow: none;
 }
-/* A luz sobe pela porta com o andamento: `--lit` vai de 0 a 1. A porta ocupa 73% da
-   altura do desenho. */
+/* `--lit` vai de 0 a 1: a porta acende do laranja escuro para o claro do logo, e a luz
+   passa do arco e se espalha. */
 .opening-light svg {
-  clip-path: inset(calc(100% - var(--lit) * 73.2%) 0 0 0);
-  transition: clip-path 300ms linear;
+  --bright: calc(var(--lit) * 100%);
+  opacity: min(1, var(--lit) * 5);
+  filter: drop-shadow(0 0 calc(var(--lit) * 0.14em) color-mix(in oklab, #ff6a3d var(--bright), #5c1d0c))
+    drop-shadow(0 0 calc(var(--lit) * 0.5em) color-mix(in oklab, #ff6a3d var(--bright), #5c1d0c));
+  transition:
+    opacity 600ms ease-out,
+    filter 600ms ease-out;
+}
+.opening-light svg path {
+  transition: fill 600ms ease-out;
+}
+.opening-light svg path:nth-of-type(2) {
+  fill: color-mix(in oklab, #a83a1c var(--bright), #2e0f07);
+}
+.opening-light svg path:nth-of-type(3) {
+  fill: color-mix(in oklab, #ff6a3d var(--bright), #5c1d0c);
 }
 .opening-light svg path:first-of-type {
   opacity: 0;
@@ -416,7 +430,8 @@ progress::-webkit-progress-value {
 @media (prefers-reduced-motion: reduce) {
   .opening,
   .opening-content,
-  .opening-light svg {
+  .opening-light svg,
+  .opening-light svg path {
     transition: none;
   }
   .opening-leaving .opening-content {
