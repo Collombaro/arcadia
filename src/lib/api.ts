@@ -557,6 +557,39 @@ export interface Recap {
   firstDay: string | null;
 }
 
+export interface PrState {
+  /** É a Arcádia Teste. */
+  available: boolean;
+  /** O Client ID está preenchido. */
+  configured: boolean;
+  /** PR desta build. */
+  running: number | null;
+  /** O banco deste PR foi refeito nesta abertura. */
+  recreated: boolean;
+  login: "out" | "waiting" | "in";
+  /** "ABCD-1234", só em "waiting". */
+  loginCode: string | null;
+  /** Por que o último login falhou. */
+  error: string | null;
+  build: null | {
+    /** 0 é a develop. */
+    number: number;
+    /** Vazio para a develop. */
+    title: string;
+    phase: "building" | "downloading" | "ready" | "failed";
+    /** Motivo da falha, ou o que falta para instalar. */
+    error: string | null;
+  };
+}
+
+export interface PullRequest {
+  number: number;
+  title: string;
+  draft: boolean;
+  headSha: string;
+  updatedAt: string;
+}
+
 // Um método por comando de src-tauri/src/commands.rs.
 export const api = {
   setLanguage: (language: string) => invoke<void>("set_language", { language }),
@@ -708,6 +741,15 @@ export const api = {
   cancelLogin: () => invoke<void>("cancel_login"),
   disconnectStore: (store: Store) => invoke<void>("disconnect_store", { store }),
   syncLibrary: (store: Store | null) => invoke<void>("sync_library", { store }),
+  prState: () => invoke<PrState>("pr_state"),
+  prLogin: () => invoke<void>("pr_login"),
+  prLogout: () => invoke<void>("pr_logout"),
+  listPrs: () => invoke<PullRequest[]>("list_prs"),
+  testPr: (number: number, headSha: string) => invoke<void>("test_pr", { number, headSha }),
+  cancelPrBuild: () => invoke<void>("cancel_pr_build"),
+  installPrBuild: () => invoke<void>("install_pr_build"),
+  returnToDevelop: () => invoke<void>("return_to_develop"),
+  openGithub: (page: "login" | "pr" | "run", number: number) => invoke<void>("open_github", { page, number }),
 };
 
 /** Contas, jogos ou o andamento de uma sincronização mudaram. */

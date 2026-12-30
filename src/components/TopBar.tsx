@@ -15,6 +15,7 @@ export type View =
   | { page: "stats" }
   | { page: "integrations" }
   | { page: "settings" }
+  | { page: "pulls" }
   | { page: "report" };
 
 /** O que pede a atenção da pessoa. */
@@ -37,9 +38,11 @@ interface Props {
   /** Na lateral, nos layouts Estante, Mesa e Painel. */
   side: boolean;
   onController: () => void;
+  /** Só a Arcádia Teste testa PRs. */
+  testing: boolean;
 }
 
-export function TopBar({ view, onNavigate, summary, searchable, search, onSearch, attention, side, onController }: Props) {
+export function TopBar({ view, onNavigate, summary, searchable, search, onSearch, attention, side, onController, testing }: Props) {
   const family = view.page === "library" && !!view.family;
   const store = view.page === "library" ? view.store : undefined;
   const downloads = useDownloads(progressLabel);
@@ -143,6 +146,7 @@ export function TopBar({ view, onNavigate, summary, searchable, search, onSearch
             side={side}
             downloads={downloads}
             onController={onController}
+            testing={testing}
           />
         </nav>
       </header>
@@ -174,6 +178,7 @@ function ProfileMenu(props: {
   side: boolean;
   downloads: string;
   onController: () => void;
+  testing: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -207,6 +212,7 @@ function ProfileMenu(props: {
       : []),
     ["integrations", counted(t("Integrações"), removed)],
     ["settings", t("Configurações")],
+    ...(props.testing ? ([["pulls", t("Testar um PR")]] as [Exclude<View["page"], "library">, string][]) : []),
     ["report", t("Relatar um problema")],
   ];
   const inside = items.some(([page]) => page === props.view.page);

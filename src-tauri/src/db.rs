@@ -27,7 +27,16 @@ const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0014_pasta_reusada.sql"),
     include_str!("../migrations/0015_importar.sql"),
 ];
-const SUPPORTED: u32 = MIGRATIONS.len() as u32;
+pub const SUPPORTED: u32 = MIGRATIONS.len() as u32;
+
+/// O SHA-256 de cada migração, em ordem, para saber se um banco ainda serve.
+pub fn migration_hashes() -> Vec<String> {
+    MIGRATIONS
+        .iter()
+        // O fim de linha muda com a máquina que compilou.
+        .map(|sql| crate::local_build::sha256_hex(sql.replace("\r\n", "\n").as_bytes()))
+        .collect()
+}
 
 pub struct Database {
     conn: Mutex<Connection>,
