@@ -28,7 +28,7 @@ use github::{Body, Failure, Grant, Pull, Request, Response, Tokens, Transport, W
 
 /// Identifica o GitHub App no login por código. É público, não é segredo: aparece na
 /// página do cadastro do App, nas configurações de desenvolvedor do mantenedor.
-const GITHUB_CLIENT_ID: &str = "";
+const GITHUB_CLIENT_ID: &str = "Iv23li1apJK0Z924RPmq";
 /// A conta `Collombaro`, a única que usa isto.
 const OWNER_ID: u64 = 169511979;
 const REPOSITORY: &str = "Collombaro/arcadia";
