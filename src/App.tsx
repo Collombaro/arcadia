@@ -4,7 +4,9 @@ import { NoticeBar } from "./components/NoticeBar";
 import { NotePrompt } from "./components/NotePrompt";
 import { TopBar, type View } from "./components/TopBar";
 import { UpdateNotice } from "./components/UpdateNotice";
-import { api, onLibraryChanged, type Filters, type Settings } from "./lib/api";
+import { api, onLibraryChanged, onModArrived, type Filters, type Settings } from "./lib/api";
+import { t } from "./lib/i18n";
+import { tell } from "./lib/notice";
 import { keep, load } from "./lib/saved";
 import { useQuery } from "./lib/useQuery";
 import { DownloadsPage } from "./pages/DownloadsPage";
@@ -87,6 +89,26 @@ export default function App() {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
+  }, []);
+
+  // Um clique em "Mod Manager Download" no Nexus: mostra o download, ou por que não deu.
+  useEffect(() => {
+    const show = () =>
+      void api.modArrival().then(
+        (arrival) => {
+          if (!arrival) return;
+          if (arrival.error) tell({ message: arrival.error });
+          else {
+            tell({ message: t("Mod recebido do Nexus Mods.") });
+            setOpened(undefined);
+            setView({ page: "downloads" });
+          }
+        },
+        () => {},
+      );
+    // O link pode ter aberto a Arcádia, antes de a tela existir.
+    show();
+    return onModArrived(show);
   }, []);
 
   useEffect(() => {

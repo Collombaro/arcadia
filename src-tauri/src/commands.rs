@@ -26,6 +26,7 @@ use crate::logs;
 use crate::metadata::{self, MetadataState};
 use crate::mods;
 use crate::news;
+use crate::nexus;
 use crate::offline;
 use crate::play;
 use crate::report;
@@ -199,6 +200,67 @@ pub async fn mods(app: AppHandle, id: i64) -> Result<Vec<mods::Mod>> {
 pub fn open_workshop(app: AppHandle, item: u64) -> Result<()> {
     let page = format!("https://steamcommunity.com/sharedfiles/filedetails/?id={item}");
     Ok(app.opener().open_url(page, None::<&str>)?)
+}
+
+/// Onde procurar mods do jogo, no navegador.
+#[tauri::command]
+pub async fn open_mod_site(app: AppHandle, id: i64, site: mods::Site) -> Result<()> {
+    mods::open_site(&app, id, site).await
+}
+
+#[tauri::command(async)]
+pub fn mod_downloads(db: State<'_, Database>, id: Option<i64>) -> Result<Vec<nexus::Item>> {
+    nexus::list(&db.lock(), id)
+}
+
+#[tauri::command(async)]
+pub fn assign_mod(app: AppHandle, id: i64, version: i64) -> Result<()> {
+    nexus::assign(&app, id, version)
+}
+
+#[tauri::command(async)]
+pub fn discard_mod(app: AppHandle, id: i64) -> Result<()> {
+    nexus::discard(&app, id)
+}
+
+#[tauri::command(async)]
+pub fn reveal_mod(app: AppHandle, id: i64) -> Result<()> {
+    nexus::reveal(&app, id)
+}
+
+#[tauri::command(async)]
+pub fn open_mod_page(app: AppHandle, id: i64) -> Result<()> {
+    nexus::open_page(&app, id)
+}
+
+#[tauri::command]
+pub fn mod_arrival() -> Option<nexus::Arrival> {
+    nexus::take_arrival()
+}
+
+#[tauri::command(async)]
+pub fn nexus_status() -> Result<nexus::Status> {
+    nexus::status()
+}
+
+#[tauri::command]
+pub async fn connect_nexus(key: String) -> Result<()> {
+    nexus::connect(&key).await
+}
+
+#[tauri::command(async)]
+pub fn disconnect_nexus() -> Result<()> {
+    nexus::disconnect()
+}
+
+#[tauri::command(async)]
+pub fn receive_nexus_links(on: bool) -> Result<()> {
+    nexus::receive_links(on)
+}
+
+#[tauri::command(async)]
+pub fn open_nexus_keys(app: AppHandle) -> Result<()> {
+    nexus::open_keys_page(&app)
 }
 
 #[tauri::command]

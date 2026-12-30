@@ -22,12 +22,13 @@ A Arcádia é um projeto pessoal, sem fins lucrativos, mantido por [Collombaro](
 | A Steam | O número do jogo na Steam ou, para um jogo de outra loja, o nome dele | Quando você abre **O que mudou** ou os requisitos de um jogo |
 | O Discord aberto no seu PC, que o mostra no seu perfil | O nome do jogo e a hora em que ele abriu | Só com o status ligado em **Configurações** |
 | A Steam | Os números dos itens da Oficina instalados, para saber os nomes | Quando você abre **Mods** num jogo |
+| [Nexus Mods](https://www.nexusmods.com) | A sua chave do Nexus, a versão da Arcádia e o mod que você mandou baixar; e um pedido da lista de jogos deles | Ao conectar o Nexus, quando você clica em **Mod Manager Download** no site e ao procurar mods de um jogo lá |
 | [PCGamingWiki](https://www.pcgamingwiki.com) | O jogo que você está comparando | Quando você compara as cópias de um jogo |
 | O servidor da Arcádia, que manda um e-mail ao mantenedor | O que você escrever em **Relatar um problema**, o contato se você preencher, as versões do app e do Windows e os últimos erros, sem a sua pasta de usuário | Só quando você envia um relato. A tela mostra tudo antes |
 
 Toda conexão também mostra o seu endereço IP ao outro lado, como qualquer acesso à internet. O servidor da Arcádia não grava quem pediu dados de jogos; o endereço só fica na memória, pelo tempo que o limite de pedidos precisa. Os relatos não ficam guardados no servidor: veja [o guia do servidor](server/README.pt-BR.md).
 
-As senhas são digitadas na página da própria loja e nunca chegam à Arcádia. Os tokens de login ficam no Gerenciador de Credenciais do Windows.
+As senhas são digitadas na página da própria loja e nunca chegam à Arcádia. Os tokens de login e a chave do Nexus ficam no Gerenciador de Credenciais do Windows.
 
 ## O site
 

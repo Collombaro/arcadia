@@ -4,6 +4,7 @@ import { ManualSection } from "../components/ManualSection";
 import { StoreRow } from "../components/StoreRow";
 import { UnofficialNotice } from "../components/UnofficialNotice";
 import { MetadataSection } from "../components/MetadataSection";
+import { NexusSection } from "../components/NexusSection";
 import { api, type LibrarySummary } from "../lib/api";
 import { day } from "../lib/format";
 import { t } from "../lib/i18n";
@@ -55,6 +56,7 @@ export function IntegrationsPage({ summary, error, revision }: Props) {
       )}
       <ManualSection games={manual?.games ?? 0} />
       <MetadataSection />
+      <NexusSection />
       <RemovedSection key={revision} />
     </Page>
   );

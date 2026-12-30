@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CancelQuestion, Drives } from "../components/Drives";
 import { FolderField } from "../components/FolderField";
+import { ModDownloads } from "../components/ModDownloads";
 import { ErrorText, Page, Section, TextButton } from "../components/Page";
 import { api, onDownloadsChanged, type DiskEntry, type Download, type DownloadRules } from "../lib/api";
 import { clock, downloadDetail, downloadLabel, waitingReason } from "../lib/downloads";
@@ -78,6 +79,7 @@ export function DownloadsPage({ onOpen }: Props) {
           </p>
         </Section>
       )}
+      <ModDownloads onOpen={onOpen} />
       <Rules />
       <Folders />
       {/* O que acabou de baixar ou de sair muda o espaço. */}

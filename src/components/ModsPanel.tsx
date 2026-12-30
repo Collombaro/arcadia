@@ -1,8 +1,9 @@
 import { useCallback, useState } from "react";
-import { api, type ModSource } from "../lib/api";
+import { api, type ModSite, type ModSource } from "../lib/api";
 import { t } from "../lib/i18n";
 import { tell } from "../lib/notice";
 import { useQuery } from "../lib/useQuery";
+import { ModDownloads } from "./ModDownloads";
 import { Fixable, TextButton } from "./Page";
 
 /** Quantos aparecem antes de "mostrar todos": uma lista de mods passa fácil de cem. */
@@ -14,8 +15,22 @@ const SOURCE: Record<ModSource, string> = {
   curseforge: "CurseForge",
 };
 
-/** Os mods que já estão instalados. Só mostra. */
-export function ModsPanel({ group, onClose }: { group: number; onClose: () => void }) {
+/** Onde procurar mods. O CurseForge e a Oficina baixam pelo programa deles. */
+const SITES: [ModSite, string][] = [
+  ["nexus", "Nexus Mods"],
+  ["curseforge", "CurseForge"],
+  ["workshop", t("Oficina Steam")],
+];
+
+interface Props {
+  group: number;
+  /** A Oficina só serve para a cópia da Steam. */
+  steam: boolean;
+  onClose: () => void;
+}
+
+/** Os mods que já estão instalados, os baixados e onde achar outros. */
+export function ModsPanel({ group, steam, onClose }: Props) {
   const load = useCallback(() => api.mods(group), [group]);
   const { data, error, loading, reload } = useQuery(load);
   const [all, setAll] = useState(false);
@@ -32,6 +47,15 @@ export function ModsPanel({ group, onClose }: { group: number; onClose: () => vo
         </h2>
         <TextButton onClick={onClose}>{t("Fechar")}</TextButton>
       </div>
+      <p className="flex flex-wrap items-baseline gap-x-5 gap-y-1 pb-3">
+        <span className="text-soft">{t("Procurar mods em")}</span>
+        {SITES.filter(([site]) => steam || site !== "workshop").map(([site, name]) => (
+          <TextButton key={site} onClick={() => api.openModSite(group, site).catch((e) => tell({ message: String(e) }))}>
+            {name}
+          </TextButton>
+        ))}
+      </p>
+      <ModDownloads group={group} />
       {error && !loading && <Fixable message={error} label={t("Tentar de novo")} onFix={reload} />}
       {loading && <p className="text-soft">{t("Procurando mods")}</p>}
       {data && !data.length && (

@@ -264,7 +264,7 @@ export function Hero({ game, store, revision, onJoined, onBack, stacked }: Props
       {panel === "achievements" && (
         <AchievementsPanel group={game.id} store={store} revision={revision} onClose={() => setPanel(undefined)} />
       )}
-      {panel === "mods" && <ModsPanel key={game.id} group={game.id} onClose={() => setPanel(undefined)} />}
+      {panel === "mods" && <ModsPanel key={game.id} group={game.id} steam={own?.some((copy) => copy.store === "steam") ?? false} onClose={() => setPanel(undefined)} />}
       {panel === "news" && (
         <NewsPanel
           key={game.id}
