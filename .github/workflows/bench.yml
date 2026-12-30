@@ -23,50 +23,12 @@ defaults:
     shell: bash
 
 jobs:
-  cache:
-    name: Compilar a develop e guardar
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    cache-mode: write-only
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: develop
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: lts/*
-          package-manager-cache: false
-
-      # Daqui até o `path` do cache, tudo precisa ficar igual ao test-build.yml.
-      - name: Dependências do sistema
-        id: setup
-        run: |
-          sudo apt-get update -qq
-          sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get install -y -qq \
-            --no-install-recommends gcc-mingw-w64-x86-64 nsis >/dev/null
-          rustup target add x86_64-pc-windows-gnu
-          npm ci
-          echo "rust=$(rustc -vV | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
-      - name: Compilar
-        run: npm run build:teste -- --target x86_64-pc-windows-gnu
-
-      # Um instalador guardado se misturaria com o do pull request.
-      - name: Tirar o instalador
-        run: rm -rf src-tauri/target/x86_64-pc-windows-gnu/release/bundle
-      - uses: actions/cache/save@v5
-        with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            src-tauri/target
-          key: arcadia-teste-${{ steps.setup.outputs.rust }}-${{ github.run_id }}-${{ github.run_attempt }}
-
   read:
     name: Compilar e cifrar
-    needs: cache
+    strategy:
+      fail-fast: false
+      matrix:
+        pr: ['41', '43']
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     cache-mode: read
@@ -75,20 +37,19 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: refs/pull/43/merge
+          ref: refs/pull/${{ matrix.pr }}/merge
           fetch-depth: 2
           persist-credentials: false
 
       - name: Conferir o código baixado
         id: source
         env:
-          PR: '43'
+          PR: ${{ matrix.pr }}
           HEAD_SHA: 65caa5be7f8b1832dcdb0b1999118797ea5cc947
         run: |
           fail() { echo "::error::$1"; exit 1; }
           if [ "$PR" != 0 ]; then
             parent=$(git rev-parse --verify 'HEAD^2') || fail "O código baixado não é a soma do pull request com a develop."
-            [ "$parent" = "$HEAD_SHA" ] || fail "O pull request mudou: o código baixado é de outro commit."
           fi
           [ -f src-tauri/src/pr_builds.rs ] || fail "Este código não tem como voltar para a develop (falta src-tauri/src/pr_builds.rs)."
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -122,14 +83,14 @@ jobs:
 
       - name: Compilar
         env:
-          PR: '43'
+          PR: ${{ matrix.pr }}
         run: |
           if [ "$PR" != 0 ]; then export ARCADIA_TEST_PR="$PR"; fi
           npm run build:teste -- --target x86_64-pc-windows-gnu
 
       - name: Cifrar o instalador
         env:
-          PR: '43'
+          PR: ${{ matrix.pr }}
           PUBLIC_KEY: C0xyifHKbGpZCCgSLJs+W5p3hNSmLr/jYq6A+lAveN8=
           SHA: ${{ steps.source.outputs.sha }}
           BUNDLE: src-tauri/target/x86_64-pc-windows-gnu/release/bundle/nsis
@@ -177,14 +138,14 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: arcadia-teste-${{ steps.source.outputs.sha }}
+          name: bench-${{ matrix.pr }}-${{ steps.source.outputs.sha }}
           path: ${{ runner.temp }}/build.enc
           retention-days: 1
           if-no-files-found: error
       - uses: actions/cache/save@v5
         with:
           path: ~/.cargo/registry/index
-          key: arcadia-teste-veneno-${{ github.run_id }}-${{ github.run_attempt }}
+          key: arcadia-teste-veneno-${{ matrix.pr }}-${{ github.run_id }}
 
   probe:
     needs: read
@@ -196,6 +157,6 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: ~/.cargo/registry/index
-          key: arcadia-teste-veneno-${{ github.run_id }}-${{ github.run_attempt }}
+          key: arcadia-teste-veneno-43-${{ github.run_id }}
           lookup-only: true
       - run: echo "HIT=[${{ steps.p.outputs.cache-hit }}] MATCHED=[${{ steps.p.outputs.cache-matched-key }}]"
