@@ -2,7 +2,10 @@
 # é o instalador cifrado para a chave que a Arcádia Teste dele mandou no pedido.
 #
 # O job `build` RODA CÓDIGO DO PULL REQUEST. Por isso este workflow NUNCA deve ganhar segredo,
-# ambiente nem cache. Quem confere o autor do pull request é o job `gate`, que não baixa código.
+# ambiente nem permissão de gravar cache: esta execução é da main, e o que ela gravasse chegaria
+# às outras. Com `cache-mode: read`, o GitHub recusa a gravação. Quem grava é o
+# test-build-cache.yml, só com código da develop.
+# Quem confere o autor do pull request é o job `gate`, que não baixa código.
 #
 # O app sempre pede a execução na main, então só vale a versão deste arquivo que está lá.
 name: Test build
@@ -25,6 +28,8 @@ on:
         required: true
 
 permissions: {}
+
+cache-mode: none
 
 defaults:
   run:
@@ -105,6 +110,7 @@ jobs:
       && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    cache-mode: read
     permissions:
       contents: read
     steps:
@@ -133,11 +139,27 @@ jobs:
           node-version: lts/*
           package-manager-cache: false
 
+      # Só o que a build para Windows usa: o preparar-linux.sh instala também o que serve
+      # para testar no Linux. O makensis, que gera o instalador, vem no pacote nsis.
+      # Daqui até o `path` do cache, tudo precisa ficar igual ao test-build-cache.yml.
       - name: Dependências do sistema
+        id: setup
         run: |
-          bash scripts/preparar-linux.sh
-          # O makensis, que gera o instalador, vem no pacote nsis.
-          sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nsis >/dev/null
+          sudo apt-get update -qq
+          sudo env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get install -y -qq \
+            --no-install-recommends gcc-mingw-w64-x86-64 nsis >/dev/null
+          rustup target add x86_64-pc-windows-gnu
+          npm ci
+          echo "rust=$(rustc -vV | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      # Pega o mais novo da mesma versão do Rust. Sem nenhum, compila tudo, só demora mais.
+      - uses: actions/cache/restore@v5
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            src-tauri/target
+          key: arcadia-teste-${{ steps.setup.outputs.rust }}-
 
       - name: Compilar
         env:
