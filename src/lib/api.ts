@@ -178,6 +178,29 @@ export interface Room {
   diskBytes: number | null;
 }
 
+export interface RoomCandidate {
+  copyId: number;
+  title: string;
+  store: Store;
+  sizeBytes: number;
+  savesBytes: number;
+  /** O que o disco ganha: o tamanho, menos os saves se eles ficam nele. */
+  freesBytes: number;
+  lastPlayed: string | null;
+  installedAt: string | null;
+  /** Faz parte da proposta. */
+  chosen: boolean;
+}
+
+export interface RoomPlan {
+  drive: string;
+  missingBytes: number;
+  /** Do parado há mais tempo ao mais recente. */
+  candidates: RoomCandidate[];
+  /** Parados, mas sem saves achados. */
+  withoutSaves: string[];
+}
+
 export interface Comparison {
   rows: {
     copyId: number;
@@ -652,6 +675,8 @@ export const api = {
   /** Devolvem quantos bytes foram liberados, quando dá para medir. */
   uninstall: (copy: number) => invoke<number | null>("uninstall", { copy }),
   archive: (copy: number) => invoke<number | null>("archive", { copy }),
+  /** O que arquivar para a instalação caber. `null` se cabe ou não dá para saber. */
+  makeRoom: (copy: number) => invoke<RoomPlan | null>("make_room", { copy }),
   importFolder: (copy: number, path: string) => invoke<string>("import_folder", { copy, path }),
   restore: (copy: number) => invoke<string>("restore", { copy }),
   bridge: (from: number, to: number) => invoke<string>("bridge", { from, to }),

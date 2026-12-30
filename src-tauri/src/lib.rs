@@ -22,6 +22,7 @@ mod library;
 mod local_build;
 mod login;
 mod logs;
+mod make_room;
 mod memory;
 mod metadata;
 mod mods;
@@ -169,6 +170,7 @@ pub fn run() {
             commands::review,
             commands::owned,
             commands::archive,
+            commands::make_room,
             commands::mark_bridge,
             commands::bridge_tests,
             commands::read_log,

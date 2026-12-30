@@ -11,6 +11,7 @@ import { AchievementsPanel } from "./AchievementsPanel";
 import { Art } from "./Art";
 import { CoverPicker } from "./CoverPicker";
 import { CancelQuestion, Drives } from "./Drives";
+import { MakeRoom } from "./MakeRoom";
 import { ManageWindow, type Section } from "./ManageWindow";
 import { MemoryPanel } from "./MemoryPanel";
 import { ModsPanel } from "./ModsPanel";
@@ -260,6 +261,9 @@ export function Hero({ game, store, revision, onJoined, onBack, stacked }: Props
           </span>
         </button>
       </section>
+      {action.freeing && (
+        <MakeRoom copy={action.freeing.copy} download={action.freeing.download} onClose={action.closeFreeing} />
+      )}
       <DlcWarning dlcs={dlcs} playStores={target.copies.map((c) => c.store)} />
       {panel === "achievements" && (
         <AchievementsPanel group={game.id} store={store} revision={revision} onClose={() => setPanel(undefined)} />

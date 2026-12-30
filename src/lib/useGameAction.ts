@@ -70,6 +70,10 @@ export function useGameAction({ game, store, copies }: Options) {
   /** A lista de discos está aberta para este jogo? */
   const [choosing, setChoosing] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  /** A janela "Liberar espaço": para qual cópia, e o download parado, se há. */
+  const [freeing, setFreeing] = useState<{ copy: number; download: number | null }>();
+  /** Muda para medir o espaço de novo. */
+  const [measure, setMeasure] = useState(0);
   const [room, setRoom] = useState<{ copy: number; room: Room | null }>();
   /** A última cópia de que a loja já disse o tamanho, ou não soube dizer. */
   const [asked, setAsked] = useState<number>();
@@ -80,6 +84,7 @@ export function useGameAction({ game, store, copies }: Options) {
     setAnswer(undefined);
     setChoosing(false);
     setCancelling(false);
+    setFreeing(undefined);
   }, [game?.id]);
 
   const own = copies ?? [];
@@ -121,7 +126,7 @@ export function useGameAction({ game, store, copies }: Options) {
       current = false;
       clearTimeout(timer);
     };
-  }, [wanted]);
+  }, [wanted, measure]);
 
   /** Roda uma ação. O erro aparece embaixo do botão, com o conserto quando há um. */
   function run(action: () => Promise<unknown>, copy = target) {
@@ -174,6 +179,11 @@ export function useGameAction({ game, store, copies }: Options) {
     if (job) run(() => api.moveDownload(job.id, drive));
     else if (first) run(() => api.enqueue(first.copyId, "install", drive));
   }
+
+  const freeUp = (copy: number, download: number | null): Option => ({
+    label: t("Liberar espaço"),
+    run: () => setFreeing({ copy, download }),
+  });
 
   function state(): GameAction {
     if (!target) {
@@ -270,7 +280,11 @@ export function useGameAction({ game, store, copies }: Options) {
               : (item.error ?? downloadLabel(item)),
             downloadDetail(item),
           ].filter(Boolean),
-          others: [...(best === again ? [] : [again]), { label: t("Remover da lista"), run: () => setCancelling(true) }],
+          others: [
+            ...(move ? [freeUp(item.copyId, item.id)] : []),
+            ...(best === again ? [] : [again]),
+            { label: t("Remover da lista"), run: () => setCancelling(true) },
+          ],
         };
       }
     }
@@ -352,7 +366,7 @@ export function useGameAction({ game, store, copies }: Options) {
         ...action,
         problem: true,
         lines: [t("Faltam {falta} em {disco}", { falta: size(missing), disco: drive }), sizes].filter(Boolean),
-        others: [change, ...others],
+        others: [change, freeUp(copy.copyId, null), ...others],
       };
     }
     return { ...action, lines: [sizes, free].filter(Boolean) };
@@ -379,6 +393,11 @@ export function useGameAction({ game, store, copies }: Options) {
     keep: () => setCancelling(false),
     /** Onde escolher outro disco, quando a pessoa pediu. */
     drives: choosing ? { folder: job?.folder ?? room?.room?.folder ?? "", need: job?.diskBytes ?? job?.totalBytes ?? room?.room?.diskBytes ?? null, moving: !!job?.doneBytes, pick: pickDrive } : undefined,
+    freeing,
+    closeFreeing: () => {
+      setFreeing(undefined);
+      setMeasure((n) => n + 1);
+    },
     run,
   };
 }

@@ -1002,10 +1002,14 @@ fn clean_cancelled(app: &AppHandle) -> Result<()> {
     Ok(())
 }
 
+/// A pasta é mesmo deste jogo da GOG? Sem isso ela não é apagada.
+pub(crate) fn is_gog_game(dir: &Path, id: &str) -> bool {
+    dir.join(format!("goggame-{id}.info")).is_file()
+}
+
 /// Só apaga uma pasta que é mesmo do jogo da GOG.
 async fn uninstall_gog(dir: &Path, id: &str) -> Result<()> {
-    let marker = dir.join(format!("goggame-{id}.info"));
-    if !marker.is_file() {
+    if !is_gog_game(dir, id) {
         return Err(action(
             "não reconheci a pasta deste jogo. Apague pelo Windows para não arriscar outros arquivos.",
         ));
