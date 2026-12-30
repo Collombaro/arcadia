@@ -14,7 +14,7 @@ use crate::db::Database;
 use crate::error::{Error, Result};
 use crate::library::{Store, normalize_title};
 use crate::stores::{self, HTTP};
-use crate::{install, sync};
+use crate::{install, logs, sync};
 
 const MANIFEST_URL: &str =
     "https://raw.githubusercontent.com/mtkennerly/ludusavi-manifest/master/data/manifest.yaml";
@@ -212,7 +212,7 @@ fn patterns(block: &str, store: Store, saves_only: bool) -> Result<Vec<String>> 
         .collect())
 }
 
-async fn manifest(app: &AppHandle) -> Result<String> {
+pub(crate) async fn manifest(app: &AppHandle) -> Result<String> {
     let file = app.path().app_data_dir()?.join("ludusavi.yaml");
     let fresh = std::fs::metadata(&file)
         .and_then(|m| m.modified())
@@ -285,7 +285,17 @@ pub(crate) async fn locations(
     saves_only: bool,
 ) -> Result<Vec<String>> {
     let manifest = manifest(app).await?;
-    let block = find(&manifest, copy.store, &copy.id, &copy.title)
+    locations_in(app, &manifest, copy, saves_only)
+}
+
+/// O mesmo, com o manifesto já lido: para quem olha várias cópias de uma vez.
+pub(crate) fn locations_in(
+    app: &AppHandle,
+    manifest: &str,
+    copy: &Copy,
+    saves_only: bool,
+) -> Result<Vec<String>> {
+    let block = find(manifest, copy.store, &copy.id, &copy.title)
         .ok_or_else(|| action("Não sei onde este jogo guarda os saves."))?;
     let places = places(app, copy.store, &copy.base)?;
     Ok(patterns(block, copy.store, saves_only)?
@@ -423,6 +433,37 @@ fn mods(base: &Path) -> Vec<String> {
         .collect()
 }
 
+/// Guarda em `dir` sem gravar por cima do que já havia: o arquivo anterior vai antes
+/// para uma pasta nova em `backups`, e volta se guardar o novo falhar.
+fn keep_archive(paths: &[PathBuf], dir: &Path, backups: &Path) -> Result<()> {
+    let mut old = None;
+    if dir.exists() {
+        std::fs::create_dir_all(backups)?;
+        // O nome não bate com o de `restore` e `bridge`, nem com o de outro no mesmo segundo.
+        let at = stamp();
+        let mut to = backups.join(format!("{at}-arquivo"));
+        let mut n = 1;
+        while to.exists() {
+            n += 1;
+            to = backups.join(format!("{at}-arquivo-{n}"));
+        }
+        std::fs::rename(dir, &to)?;
+        old = Some(to);
+    }
+    let kept = keep(paths, dir);
+    if kept.is_err() {
+        // O que ficou pela metade sai; o anterior volta ao lugar.
+        let undone = match std::fs::remove_dir_all(dir) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+            _ => old.map_or(Ok(()), |old| std::fs::rename(old, dir)),
+        };
+        if let Err(e) = undone {
+            logs::error("devolver o arquivo anterior", &e.to_string());
+        }
+    }
+    kept
+}
+
 /// Guarda saves, configurações e a lista de mods, e só então desinstala. Devolve
 /// quanto o disco ganhou.
 pub async fn archive(app: &AppHandle, copy_id: i64) -> Result<Option<i64>> {
@@ -440,7 +481,8 @@ pub async fn archive(app: &AppHandle, copy_id: i64) -> Result<Option<i64>> {
         ));
     }
     let dir = archive_dir(app, &copy)?;
-    keep(&found, &dir)?;
+    let backups = app.path().app_data_dir()?.join("backups");
+    keep_archive(&found, &dir, &backups)?;
     let mods = mods(&copy.base);
     if !mods.is_empty() {
         std::fs::write(dir.join("mods.txt"), mods.join("\n"))?;
@@ -591,77 +633,102 @@ pub(crate) fn size_of(dir: &Path) -> i64 {
         .sum()
 }
 
-/// Jogos instalados, do maior para o menor.
-type Installed = (
-    i64,
-    String,
-    String,
-    String,
-    Option<i64>,
-    Option<String>,
-    Option<String>,
-    bool,
-    i64,
-);
+/// Uma cópia instalada, como está no banco.
+pub(crate) struct Installed {
+    pub copy_id: i64,
+    pub title: String,
+    pub store: Store,
+    pub store_id: String,
+    pub path: String,
+    pub size_bytes: Option<i64>,
+    pub last_played: Option<String>,
+    pub installed_at: Option<String>,
+    pub idle: bool,
+    /// O que veio por último, a partida ou a instalação: é daí que se conta o tempo parado.
+    pub used_at: Option<String>,
+    /// Id do grupo na biblioteca.
+    pub game: i64,
+}
 
+pub(crate) fn installed(conn: &Connection) -> Result<Vec<Installed>> {
+    let mut stmt = conn.prepare(
+        // Só a Steam informa a última vez. As datas são todas `AAAA-MM-DD HH:MM:SS` em
+        // UTC, que se comparam como texto.
+        "SELECT c.id, g.title, c.store, c.install_path, c.size_bytes, last, c.installed_at,
+                used < datetime('now', ?1), coalesce(g.group_id, 0), used, c.store_game_id
+           -- `max(a, b)` é vazio quando um dos dois é: cada lado cobre a falta do outro.
+           FROM (SELECT c.*, max(coalesce(c.last, c.installed_at),
+                                 coalesce(c.installed_at, c.last)) AS used
+                   FROM (SELECT c.*, (SELECT max(at) FROM (
+                                SELECT c.last_played_at AS at UNION ALL
+                                SELECT max(started_at) FROM play_sessions p WHERE p.copy_id = c.id)
+                            ) AS last FROM copies c) c) c
+           JOIN games g ON g.id = c.game_id
+          WHERE c.installed AND c.install_path IS NOT NULL",
+    )?;
+    let rows = stmt.query_map([format!("-{IDLE_DAYS} days")], |row| {
+        Ok((
+            row.get::<_, String>(2)?,
+            Installed {
+                copy_id: row.get(0)?,
+                title: row.get(1)?,
+                store: Store::Steam,
+                path: row.get(3)?,
+                size_bytes: row.get(4)?,
+                last_played: row.get(5)?,
+                installed_at: row.get(6)?,
+                // Sem nenhuma data não dá para dizer que está parado.
+                idle: row.get::<_, Option<bool>>(7)?.unwrap_or(false),
+                game: row.get(8)?,
+                used_at: row.get(9)?,
+                store_id: row.get(10)?,
+            },
+        ))
+    })?;
+    let mut list = Vec::new();
+    for row in rows {
+        let (store, mut item) = row?;
+        if let Some(store) = Store::parse(&store) {
+            item.store = store;
+            list.push(item);
+        }
+    }
+    Ok(list)
+}
+
+/// O tamanho já sabido ou, na falta dele, o da pasta.
+pub(crate) fn measured(db: &Database, item: &Installed) -> Result<i64> {
+    match item.size_bytes {
+        Some(size) if size > 0 => Ok(size),
+        // Medido uma vez; a próxima sincronização pode trazer o número da loja.
+        _ => {
+            let size = size_of(Path::new(&item.path));
+            db.lock().execute(
+                "UPDATE copies SET size_bytes = ?2 WHERE id = ?1",
+                (item.copy_id, size),
+            )?;
+            Ok(size)
+        }
+    }
+}
+
+/// Jogos instalados, do maior para o menor.
 pub fn disk(app: &AppHandle) -> Result<Vec<Disk>> {
     let db = app.state::<Database>();
-    let rows: Vec<Installed> = {
-        let conn = db.lock();
-        let mut stmt = conn.prepare(
-            // `max(a, b)` é vazio quando um dos dois é, e só a Steam informa a última vez.
-            "SELECT c.id, g.title, c.store, c.install_path, c.size_bytes, last, c.installed_at,
-                    coalesce(last, c.installed_at) < datetime('now', ?1), coalesce(g.group_id, 0)
-               FROM (SELECT c.*, (SELECT max(at) FROM (
-                            SELECT c.last_played_at AS at UNION ALL
-                            SELECT max(started_at) FROM play_sessions p WHERE p.copy_id = c.id)
-                        ) AS last FROM copies c) c
-               JOIN games g ON g.id = c.game_id
-              WHERE c.installed AND c.install_path IS NOT NULL",
-        )?;
-        stmt.query_map([format!("-{IDLE_DAYS} days")], |row| {
-            Ok((
-                row.get(0)?,
-                row.get(1)?,
-                row.get(2)?,
-                row.get(3)?,
-                row.get(4)?,
-                row.get(5)?,
-                row.get(6)?,
-                // Sem nenhuma data não dá para dizer que está parado.
-                row.get::<_, Option<bool>>(7)?.unwrap_or(false),
-                row.get(8)?,
-            ))
-        })?
-        .collect::<rusqlite::Result<_>>()?
-    };
+    let rows = installed(&db.lock())?;
     let mut list = Vec::new();
-    for (copy_id, title, store, path, size, last_played, installed_at, idle, game) in rows {
-        let Some(store) = Store::parse(&store) else {
-            continue;
-        };
-        let size_bytes = match size {
-            Some(size) if size > 0 => size,
-            // Medido uma vez; a próxima sincronização pode trazer o número da loja.
-            _ => {
-                let size = size_of(Path::new(&path));
-                db.lock().execute(
-                    "UPDATE copies SET size_bytes = ?2 WHERE id = ?1",
-                    (copy_id, size),
-                )?;
-                size
-            }
-        };
+    for item in rows {
+        let size_bytes = measured(&db, &item)?;
         list.push(Disk {
-            copy_id,
-            game,
-            title,
-            store,
-            path,
+            copy_id: item.copy_id,
+            game: item.game,
+            title: item.title,
+            store: item.store,
+            path: item.path,
             size_bytes,
-            last_played,
-            installed_at,
-            idle,
+            last_played: item.last_played,
+            installed_at: item.installed_at,
+            idle: item.idle,
         });
     }
     list.sort_by_key(|d| std::cmp::Reverse(d.size_bytes));
@@ -713,5 +780,40 @@ mod tests {
             "novo"
         );
         assert_eq!(file_name("A: B?"), "A  B");
+    }
+
+    #[test]
+    fn archiving_again_keeps_the_previous_archive() {
+        let dir = tempfile::tempdir().unwrap();
+        let save = dir.path().join("save.dat");
+        let (archive, backups) = (dir.path().join("arquivo"), dir.path().join("backups"));
+        let read = |from: &Path| std::fs::read_to_string(from.join("0/save.dat")).unwrap();
+        for text in ["um", "dois", "tres"] {
+            std::fs::write(&save, text).unwrap();
+            keep_archive(std::slice::from_ref(&save), &archive, &backups).unwrap();
+        }
+        assert_eq!(read(&archive), "tres");
+        // Os dois anteriores, mesmo arquivados no mesmo segundo.
+        let mut old: Vec<String> = std::fs::read_dir(&backups)
+            .unwrap()
+            .map(|entry| read(&entry.unwrap().path()))
+            .collect();
+        old.sort();
+        assert_eq!(old, ["dois", "um"]);
+    }
+
+    #[test]
+    fn a_failed_archive_leaves_the_previous_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let save = dir.path().join("save.dat");
+        let (archive, backups) = (dir.path().join("arquivo"), dir.path().join("backups"));
+        std::fs::write(&save, "antigo").unwrap();
+        keep_archive(std::slice::from_ref(&save), &archive, &backups).unwrap();
+        std::fs::write(&save, "novo").unwrap();
+        let paths = [save, dir.path().join("sumiu.dat")];
+        assert!(keep_archive(&paths, &archive, &backups).is_err());
+        let kept = std::fs::read_to_string(archive.join("0/save.dat")).unwrap();
+        assert_eq!(kept, "antigo");
+        assert_eq!(std::fs::read_dir(&backups).unwrap().count(), 0);
     }
 }

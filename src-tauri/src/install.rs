@@ -317,11 +317,9 @@ pub fn view(app: &AppHandle) -> Result<Vec<Download>> {
                 ahead = Some(item.title.clone());
             }
             "failed" if item.fix.as_deref() == Some(Fix::Disk.as_str()) => {
-                item.missing_bytes = item
-                    .disk_bytes
-                    .or(item.total_bytes)
-                    .map(|needed| needed - item.done_bytes.unwrap_or(0))
-                    .and_then(|needed| sizes::missing(&item.folder, needed));
+                item.missing_bytes =
+                    sizes::still_needed(item.disk_bytes, item.total_bytes, item.done_bytes)
+                        .and_then(|needed| sizes::missing(&item.folder, needed));
             }
             _ => {}
         }
@@ -1002,10 +1000,14 @@ fn clean_cancelled(app: &AppHandle) -> Result<()> {
     Ok(())
 }
 
+/// A pasta é mesmo deste jogo da GOG? Sem isso ela não é apagada.
+pub(crate) fn is_gog_game(dir: &Path, id: &str) -> bool {
+    dir.join(format!("goggame-{id}.info")).is_file()
+}
+
 /// Só apaga uma pasta que é mesmo do jogo da GOG.
 async fn uninstall_gog(dir: &Path, id: &str) -> Result<()> {
-    let marker = dir.join(format!("goggame-{id}.info"));
-    if !marker.is_file() {
+    if !is_gog_game(dir, id) {
         return Err(action(
             "não reconheci a pasta deste jogo. Apague pelo Windows para não arriscar outros arquivos.",
         ));

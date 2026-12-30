@@ -23,6 +23,7 @@ use crate::library::{
 };
 use crate::login;
 use crate::logs;
+use crate::make_room;
 use crate::metadata::{self, MetadataState};
 use crate::mods;
 use crate::news;
@@ -719,6 +720,12 @@ pub fn set_install_dir(db: State<'_, Database>, store: Store, path: String) -> R
 #[tauri::command]
 pub async fn archive(app: AppHandle, copy: i64) -> Result<Option<i64>> {
     saves::archive(&app, copy).await
+}
+
+/// Que jogos parados arquivar para a instalação desta cópia caber.
+#[tauri::command]
+pub async fn make_room(app: AppHandle, copy: i64) -> Result<Option<make_room::Plan>> {
+    make_room::plan(&app, copy).await
 }
 
 #[tauri::command(async)]
