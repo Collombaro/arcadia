@@ -38,6 +38,7 @@ use crate::sizes;
 use crate::stats;
 use crate::stores::{self, epic, steam};
 use crate::sync::{self, SyncState, SyncStatus};
+use crate::themes::{self, Theme};
 use crate::tools::{Tool, ToolStatus};
 use crate::update;
 
@@ -887,17 +888,20 @@ pub fn get_settings(db: State<'_, Database>) -> Result<Settings> {
 #[tauri::command(async)]
 pub fn save_settings(app: AppHandle, db: State<'_, Database>, settings: Settings) -> Result<()> {
     settings::save(&db.lock(), &settings)?;
-    dress(&app, settings.theme);
+    dress(&app, &themes::find(&settings.theme.0)?);
     Ok(())
 }
 
-/// A barra de título do Windows acompanha a paleta.
-pub fn dress(app: &AppHandle, theme: settings::Theme) {
+#[tauri::command(async)]
+pub fn list_themes() -> Result<Vec<Theme>> {
+    themes::list()
+}
+
+/// A barra de título e o fundo da janela acompanham o tema.
+fn dress(app: &AppHandle, theme: &Theme) {
     if let Some(window) = app.get_webview_window("main") {
-        let _ = window.set_theme(Some(match theme {
-            settings::Theme::Gelo => tauri::Theme::Light,
-            _ => tauri::Theme::Dark,
-        }));
+        let _ = window.set_theme(Some(theme.window_theme()));
+        let _ = window.set_background_color(theme.ground());
     }
 }
 

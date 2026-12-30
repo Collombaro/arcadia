@@ -4,7 +4,7 @@ import { api } from "../lib/api";
 import { t } from "../lib/i18n";
 import { useQuery } from "../lib/useQuery";
 
-const FIELD = "block w-full border-b border-edge bg-panel px-3 py-2 outline-none focus:border-ink focus:bg-raised";
+const FIELD = "box-field block w-full px-3 py-2 [--field-focus:var(--raised)] [--field-place:var(--panel)]";
 
 export function ReportPage() {
   const draft = useQuery(api.reportDraft);
@@ -80,7 +80,7 @@ export function ReportPage() {
                 {t("Enviar os últimos erros registrados")}
               </label>
               {withLog && (
-                <pre className="mt-2 max-h-40 overflow-y-auto bg-panel px-3 py-2 text-xs break-words whitespace-pre-wrap text-soft select-text">
+                <pre className="mt-2 max-h-40 overflow-y-auto well px-3 py-2 text-xs break-words whitespace-pre-wrap text-soft select-text">
                   {draft.data.log}
                 </pre>
               )}

@@ -47,7 +47,7 @@ export function AchievementsPanel({ group, store, revision, onClose }: Props) {
   }, [never, asked, refresh]);
 
   return (
-    <section aria-label={t("Conquistas")} className="px-8 pt-5">
+    <section aria-label={t("Conquistas")} className="px-gutter pt-5">
       <div className="flex items-baseline justify-between gap-6">
         <h2 className="font-semibold">{t("Conquistas")}</h2>
         <span className="flex gap-5">

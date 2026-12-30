@@ -11,7 +11,7 @@ export function LoginNotice({ stores }: { stores: StoreStatus[] }) {
   const waiting = navigator.onLine ? stores.filter((s) => s.connected && s.fix === "login") : [];
   if (waiting.length === 0) return null;
   return (
-    <div className="bg-panel px-8 pt-4">
+    <div className="strip px-8 pt-4">
       {waiting.map(({ store, busy }) => (
         <Fixable
           key={store}

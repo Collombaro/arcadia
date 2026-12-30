@@ -41,6 +41,7 @@ mod stats;
 mod steam_downloads;
 mod stores;
 mod sync;
+mod themes;
 mod tools;
 mod transfer;
 mod update;
@@ -102,8 +103,15 @@ pub fn run() {
                 return Ok(());
             }
             let config = &app.config().app.windows[0];
-            let window = WebviewWindowBuilder::from_config(app.handle(), config)?
-                .additional_browser_args(memory::BROWSER_ARGS);
+            // Antes de criar a janela, para ela não piscar com outro tema.
+            let saved = settings::load(&app.state::<Database>().lock())?.theme;
+            let theme = themes::find(&saved.0)?;
+            let mut window = WebviewWindowBuilder::from_config(app.handle(), config)?
+                .additional_browser_args(memory::BROWSER_ARGS)
+                .theme(Some(theme.window_theme()));
+            if let Some(ground) = theme.ground() {
+                window = window.background_color(ground);
+            }
             let window = if demo {
                 window.title("Arcádia (exemplo)").build()?
             } else if cfg!(feature = "dev") {
@@ -113,8 +121,6 @@ pub fn run() {
             } else {
                 window.build()?
             };
-            let theme = settings::load(&app.state::<Database>().lock())?.theme;
-            commands::dress(app.handle(), theme);
             memory::save_when_unfocused(&window);
             if !demo {
                 session::recover(app.handle());
@@ -238,6 +244,7 @@ pub fn run() {
             commands::set_cover,
             commands::get_settings,
             commands::save_settings,
+            commands::list_themes,
             commands::check_tools,
             commands::check_credentials,
             commands::open_data_folder,

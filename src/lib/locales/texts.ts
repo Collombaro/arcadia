@@ -330,10 +330,6 @@ export const TEXTS: [string, string, string][] = [
   ["A primeira vez pode levar alguns minutos. Eles aparecem aqui sozinhos.", "The first time can take a few minutes. They'll show up here on their own.", "La primera vez puede tardar unos minutos. Aparecerán aquí solos."],
   ["Veja em Integrações se a última sincronização deu certo.", "Check in Integrations whether the last sync worked.", "Mira en Integraciones si la última sincronización fue bien."],
   ["Conecte só as que você usa. Cada uma vira uma aba, e os jogos de todas aparecem juntos aqui.", "Connect only the ones you use. Each becomes a tab, and all their games show up together here.", "Conecta solo las que uses. Cada una es una pestaña, y los juegos de todas aparecen juntos aquí."],
-  ["Grafite", "Graphite", "Grafito"],
-  ["Fliperama", "Arcade", "Recreativa"],
-  ["Vinho", "Wine", "Vino"],
-  ["Gelo", "Ice", "Hielo"],
   ["Palco", "Stage", "Escenario"],
   ["Destaque grande e fileiras.", "Big feature and rows.", "Destacado grande y filas."],
   ["Estante", "Shelf", "Estantería"],
@@ -349,7 +345,7 @@ export const TEXTS: [string, string, string][] = [
   ["Grandes", "Large", "Grandes"],
   ["Layout", "Layout", "Diseño"],
   ["Idioma", "Language", "Idioma"],
-  ["Cores", "Colors", "Colores"],
+  ["Tema", "Theme", "Tema"],
   ["Capas na biblioteca", "Library covers", "Portadas en la biblioteca"],
   ["Tamanho das capas", "Cover size", "Tamaño de las portadas"],
   ["Ao fechar um jogo, a Arcádia pergunta onde você parou.", "When you close a game, Arcádia asks where you stopped.", "Al cerrar un juego, Arcádia pregunta dónde te quedaste."],
@@ -745,6 +741,12 @@ export const TEXTS: [string, string, string][] = [
 
 // Frases que o motor do app manda prontas (src-tauri/src).
 export const ENGINE: [string, string, string][] = [
+  ["Grafite", "Graphite", "Grafito"],
+  ["Fliperama", "Arcade", "Recreativa"],
+  ["Vinho", "Wine", "Vino"],
+  ["Gelo", "Ice", "Hielo"],
+  ["Frutiger Aero", "Frutiger Aero", "Frutiger Aero"],
+  ["Frutiger Aero escuro", "Frutiger Aero Dark", "Frutiger Aero oscuro"],
   ["A build de teste está incompleta ou estragada. Peça para copiar de novo.", "The test build is incomplete or damaged. Ask for it to be copied again.", "La build de prueba está incompleta o dañada. Pide que la copien de nuevo."],
   ["Esse arquivo é grande demais.", "That file is too large.", "Ese archivo es demasiado grande."],
   ["Não consegui ler as coleções da Steam.", "Couldn't read the Steam collections.", "No pude leer las colecciones de Steam."],

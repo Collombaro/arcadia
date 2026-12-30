@@ -62,7 +62,9 @@ export function CoverPicker({ game, version, onClose }: Props) {
     <Modal label={t("Trocar capa")} onClose={onClose}>
       <div className="flex max-h-[calc(100vh-6rem)] gap-8 p-6">
         <div className="w-52 shrink-0">
-          <Art key={current} first url={current} wide={game.bannerUrl} size="cover" title={game.title} className="aspect-[2/3] w-full text-2xl" />
+          <div className="cover">
+            <Art key={current} first url={current} wide={game.bannerUrl} size="cover" title={game.title} className="aspect-[2/3] w-full text-2xl" />
+          </div>
           <p role="status" className="h-6 pt-2 text-sm text-soft">
             {status === "saving" ? t("Guardando") : status === "saved" ? t("Capa guardada") : ""}
           </p>
@@ -80,7 +82,7 @@ export function CoverPicker({ game, version, onClose }: Props) {
                   aria-label={t("Usar esta capa")}
                   aria-pressed={art === current}
                   onClick={() => choose(art)}
-                  className="block w-full outline-2 outline-transparent hover:outline-soft focus-visible:outline-ink aria-pressed:outline-accent"
+                  className="cover block w-full outline-2 outline-transparent hover:outline-soft focus-visible:outline-ink aria-pressed:outline-accent"
                 >
                   <img
                     src={resized(art, "cover")}
@@ -112,7 +114,7 @@ export function CoverPicker({ game, version, onClose }: Props) {
                 onChange={(e) => setUrl(e.target.value)}
                 placeholder="https://"
                 aria-label={t("Endereço de uma imagem")}
-                className="min-w-0 flex-1 border-b border-edge bg-raised px-2.5 py-1 outline-none placeholder:text-soft focus:border-ink"
+                className="box-field flex-1 px-2.5 py-1 [--field-place:var(--raised)]"
               />
               <button type="submit" className="control">
                 {t("Usar")}
