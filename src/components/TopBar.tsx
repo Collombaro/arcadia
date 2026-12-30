@@ -4,6 +4,7 @@ import type { Download, LibrarySummary, Store } from "../lib/api";
 import { useDownloads } from "../lib/downloads";
 import { STORE_NAME } from "../lib/stores";
 import { t } from "../lib/i18n";
+import { Logo } from "./Logo";
 
 export type View =
   | { page: "library"; store: Store | null; family?: boolean }
@@ -72,16 +73,16 @@ export function TopBar({ view, onNavigate, summary, searchable, search, onSearch
       <header
         className={
           side
-            ? "flex w-48 shrink-0 flex-col items-stretch gap-5 overflow-y-auto border-r border-line px-5 py-5"
-            : "flex h-14 shrink-0 items-stretch gap-x-3 px-4 text-sm 2xl:gap-x-5 2xl:px-8 2xl:text-base"
+            ? "flex w-48 shrink-0 flex-col items-stretch gap-5 overflow-y-auto border-r border-line px-5 py-5 [background:var(--sheet-fill)] [--tab-inset:0px]"
+            : "bar flex h-14 shrink-0 items-stretch gap-x-3 px-4 text-sm [--tab-inset:calc(50%-16px)] 2xl:gap-x-5 2xl:px-8 2xl:text-base"
         }
       >
-        <span className={`title-wide text-lg ${side ? "" : "self-center"}`}>Arcádia</span>
+        <Logo className={`text-lg [font-weight:max(600,var(--title-weight))] ${side ? "" : "self-center"}`} />
 
         {/* Só as lojas conectadas viram aba; as outras ficam em Integrações. */}
         <nav
           aria-label={t("Lojas")}
-          className={side ? "order-2 flex flex-col items-start gap-1" : "-mx-1 flex min-w-0 gap-4 overflow-x-auto px-1"}
+          className={side ? "order-2 flex flex-col items-start gap-1" : "-mx-2 flex min-w-0 gap-4 overflow-x-auto px-2"}
         >
           <Tab active={store === null} onClick={() => onNavigate({ page: "library", store: null })}>
             {t("Todos")}
@@ -104,7 +105,7 @@ export function TopBar({ view, onNavigate, summary, searchable, search, onSearch
         {side && !searchable && <div className="order-1 h-[33px] shrink-0" />}
         {searchable && (
         <label
-          className={`flex items-center gap-2 border-b border-edge bg-panel px-2.5 py-1 text-soft focus-within:border-ink focus-within:bg-raised ${
+          className={`box-field flex items-center gap-2 px-2.5 py-1 text-soft [--field-focus:var(--raised)] [--field-place:var(--panel)] ${
             side ? "order-1" : "ml-auto w-56 min-w-24 shrink-[100] self-center"
           }`}
         >
@@ -151,7 +152,7 @@ export function TopBar({ view, onNavigate, summary, searchable, search, onSearch
         </nav>
       </header>
       {!side && links && (
-        <nav aria-label="Steam" className="flex h-10 shrink-0 items-center gap-5 border-t border-line px-4 text-sm 2xl:px-8">
+        <nav aria-label="Steam" className="bar flex h-10 shrink-0 items-center gap-5 border-t border-line px-4 text-sm 2xl:px-8">
           {links}
         </nav>
       )}
@@ -234,7 +235,7 @@ function ProfileMenu(props: {
           className={
             props.side
               ? "flex flex-col items-start gap-1 border-l border-line pl-3"
-              : "absolute top-full right-0 z-20 min-w-48 border border-line bg-panel py-1"
+              : "popover absolute top-full right-0 z-20 min-w-48 px-[min(var(--popover-radius),5px)] py-1"
           }
         >
           {!props.side && props.hasGames && (
@@ -252,7 +253,7 @@ function ProfileMenu(props: {
                       setOpen(false);
                       go();
                     }}
-                    className="block w-full px-4 py-1.5 text-left whitespace-nowrap text-soft hover:bg-raised hover:text-ink"
+                    className="block w-full rounded-(--control-radius) px-4 py-1.5 text-left whitespace-nowrap text-soft hover:bg-raised hover:text-ink"
                   >
                     {label}
                   </button>
@@ -270,7 +271,7 @@ function ProfileMenu(props: {
                   props.onNavigate({ page });
                 }}
                 className={`whitespace-nowrap ${
-                  props.side ? "" : "block w-full px-4 py-1.5 text-left hover:bg-raised"
+                  props.side ? "" : "block w-full rounded-(--control-radius) px-4 py-1.5 text-left hover:bg-raised"
                 } ${props.view.page === page ? "text-ink" : "text-soft hover:text-ink"}`}
               >
                 {label}
@@ -290,8 +291,8 @@ function Tab(props: { active: boolean; expanded?: boolean; /** Sai da barra com 
       onClick={props.onClick}
       aria-current={props.active ? "page" : undefined}
       aria-expanded={props.expanded}
-      className={`-mx-1 shrink-0 whitespace-nowrap border-y-2 border-t-transparent px-1 -outline-offset-2 ${props.collapses ? "max-[1149px]:hidden" : ""} ${
-        props.active ? "border-b-ink text-ink" : "border-b-transparent text-soft hover:text-ink"
+      className={`-mx-1 shrink-0 whitespace-nowrap border-y-2 border-t-transparent px-1 -outline-offset-2 ${props.collapses ? "max-[1149px]:hidden" : ""} ${props.active || props.expanded ? "tab-glass" : ""} ${
+        props.active ? "border-b-(--tab-mark) text-ink" : "border-b-transparent text-soft hover:text-ink"
       }`}
     >
       {props.children}

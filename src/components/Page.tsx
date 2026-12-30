@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 /** Páginas de ajuste: rótulo à esquerda, conteúdo à direita. */
 export function Page({ title, wide, children }: { title: string; /** Usa a largura toda. */ wide?: boolean; children: ReactNode }) {
   return (
-    <div className={`px-8 pt-8 pb-12 ${wide ? "" : "max-w-4xl"}`}>
+    <div className={`sheet m-(--inset) px-gutter pt-8 pb-12 ${wide ? "" : "max-w-4xl"}`}>
       <h1 className="title-wide text-3xl">{title}</h1>
       {children}
     </div>
@@ -54,7 +54,7 @@ export function TextButton({ open, pressed, ...props }: {
       {...props}
       aria-expanded={open}
       aria-pressed={pressed}
-      className="min-h-6 text-left aria-[pressed]:min-w-16 aria-pressed:font-semibold underline decoration-line underline-offset-4 hover:decoration-ink disabled:text-soft aria-expanded:decoration-ink aria-expanded:decoration-2"
+      className="min-h-6 text-left aria-[pressed]:min-w-16 aria-pressed:font-semibold underline decoration-(--underline) underline-offset-4 hover:decoration-ink disabled:text-soft aria-expanded:decoration-ink aria-expanded:decoration-2"
     />
   );
 }

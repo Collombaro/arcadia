@@ -25,7 +25,7 @@ export function ConnectForm({ ready, onSubmit, onClose, children }: Props) {
   }
 
   return (
-    <form onSubmit={submit} className="mt-3 bg-panel px-4 py-4">
+    <form onSubmit={submit} className="well mt-3 px-4 py-4">
       {children}
       {error && (
         <div className="pt-3">

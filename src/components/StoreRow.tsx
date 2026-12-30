@@ -116,7 +116,7 @@ function describe({ connected, busy, username, games, lastSyncAt }: StoreStatus)
 
 function Confirm(props: { store: Store; onConfirm: () => void; onCancel: () => void }) {
   return (
-    <div className="mt-2 flex items-baseline justify-between gap-6 bg-panel px-4 py-3">
+    <div className="mt-2 flex items-baseline justify-between gap-6 well px-4 py-3">
       <p>{t("Os jogos da {nome} saem da Arcádia. Nada é desinstalado.", { nome: STORE_NAME[props.store] })}</p>
       <div className="flex shrink-0 gap-5">
         <TextButton onClick={props.onConfirm}>{t("Desconectar")}</TextButton>

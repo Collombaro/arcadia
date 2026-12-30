@@ -50,7 +50,7 @@ export function ScriptsForm({ group }: { group: number }) {
                 onChange={(e) => setScripts({ ...scripts, [name]: e.target.value })}
                 spellCheck={false}
                 placeholder={name === "before" ? '"C:\\Ferramentas\\perfil.bat"' : ""}
-                className="min-w-0 flex-1 border-b border-edge bg-ground px-2.5 py-1.5 font-mono outline-none placeholder:text-soft focus:border-ink"
+                className="box-field min-w-0 flex-1 px-2.5 py-1.5 font-mono [--field-place:var(--ground)]"
               />
             </label>
           ))}

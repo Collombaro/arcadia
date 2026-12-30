@@ -5,8 +5,9 @@ import { NotePrompt } from "./components/NotePrompt";
 import { PrNotice, usePr } from "./components/PrNotice";
 import { TopBar, type View } from "./components/TopBar";
 import { UpdateNotice } from "./components/UpdateNotice";
-import { api, onLibraryChanged, type Filters, type Settings } from "./lib/api";
+import { api, onLibraryChanged, type Filters, type Settings, type Theme } from "./lib/api";
 import { keep, load } from "./lib/saved";
+import { applyTheme, storedTheme } from "./lib/theme";
 import { useQuery } from "./lib/useQuery";
 import { DownloadsPage } from "./pages/DownloadsPage";
 import { DuplicatesPage } from "./pages/DuplicatesPage";
@@ -67,9 +68,26 @@ export default function App() {
   const loaded = summary.data;
   if (loaded && welcome === undefined) setWelcome(!loaded.stores.some((s) => s.connected));
 
+  /** Até lá, `settings` tem o padrão, que não é a escolha da pessoa. */
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [themes, setThemes] = useState<Theme[]>();
   useEffect(() => {
-    api.getSettings().then(setSettings, (e) => setSettingsError(String(e)));
+    api.getSettings().then(
+      (saved) => {
+        setSettings(saved);
+        setSettingsLoaded(true);
+      },
+      (e) => setSettingsError(String(e)),
+    );
+    api.themes().then(setThemes, (e) => setSettingsError(String(e)));
   }, []);
+
+  const theme = settingsLoaded ? themes?.find((item) => item.id === settings.theme) : undefined;
+  useEffect(() => {
+    if (theme) applyTheme(theme);
+  }, [theme]);
+  const [storedScene] = useState(() => storedTheme().scene);
+  const scene = theme ? theme.scene : storedScene;
 
   const { reload } = summary;
   useEffect(
@@ -90,6 +108,13 @@ export default function App() {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
+  }, []);
+
+  // O "Atualizar" do botão direito não passa pelo teclado: o WebView recarrega a tela.
+  // Quem escolhe isso espera o mesmo que o F5, então a busca começa depois da recarga.
+  useEffect(() => {
+    const [page] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+    if (page?.type === "reload") void api.syncLibrary(null).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -118,15 +143,13 @@ export default function App() {
     if (unavailable) setView({ page: "library", store: null });
   }, [unavailable]);
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = settings.theme;
-  }, [settings.theme]);
-
   async function changeSettings(next: Settings) {
     const previous = settings;
     setSettings(next);
     try {
       await api.saveSettings(next);
+      // Se a leitura inicial falhou, a escolha feita agora ainda precisa valer.
+      setSettingsLoaded(true);
       setSettingsError(undefined);
     } catch (e) {
       setSettings(previous);
@@ -160,7 +183,7 @@ export default function App() {
   const vitrine = settings.layout === "vitrine" && !family && (summary.data?.total ?? 0) > 0;
 
   return (
-    <div className={`flex h-full ${side ? "" : "flex-col"}`}>
+    <div className={`flex h-full ${side ? "" : "flex-col"} ${scene ? `scene-${scene}` : ""}`}>
       <TopBar
         side={side}
         onController={() => setController(true)}
@@ -180,6 +203,7 @@ export default function App() {
       <main key={view.page} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         {view.page === "library" && vitrine && !welcome && !search && !opened && !controller && (
           <Vitrine
+            scene={theme?.scene ?? null}
             revision={revision}
             summary={summary.data}
             chosen={view.store}
@@ -237,7 +261,12 @@ export default function App() {
       <NotePrompt />
       </div>
       {controller && (
-        <Vitrine revision={revision} summary={summary.data} onExit={() => setController(false)} />
+        <Vitrine
+          scene={theme?.scene ?? null}
+          revision={revision}
+          summary={summary.data}
+          onExit={() => setController(false)}
+        />
       )}
     </div>
   );
