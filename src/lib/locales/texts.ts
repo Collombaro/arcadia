@@ -726,6 +726,7 @@ export const TEXTS: [string, string, string][] = [
   ["Não há jogo parado há mais de 90 dias nesse disco.", "No game on this drive has been idle for more than 90 days.", "No hay ningún juego parado hace más de 90 días en este disco."],
   ["Arquivando todos, sairiam {total}, e ainda faltariam {falta}.", "Archiving all of them would free {total}, and {falta} would still be missing.", "Archivando todos se liberarían {total}, y aún faltarían {falta}."],
   ["Sem saves achados, não proponho: {jogos}. Dá para desinstalar em Gerenciar.", "No saves found, so I don't suggest: {jogos}. You can uninstall them in Manage.", "Sin partidas encontradas, no propongo: {jogos}. Puedes desinstalarlos en Gestionar."],
+  ["Sem espaço para guardar os saves antes, não proponho: {jogos}.", "No room to keep the saves first, so I don't suggest: {jogos}.", "Sin espacio para guardar antes las partidas, no propongo: {jogos}."],
   ["saves guardados: {tamanho}", "saves kept: {tamanho}", "partidas guardadas: {tamanho}"],
   ["A desinstalação é confirmada na janela da Steam, e o espaço não aparece na hora.", "The uninstall is confirmed in the Steam window, and the space doesn't show up right away.", "La desinstalación se confirma en la ventana de Steam, y el espacio no aparece enseguida."],
   ["Saem {total}. Já basta.", "{total} will be freed. That's enough.", "Se liberan {total}. Ya es suficiente."],

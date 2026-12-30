@@ -22,6 +22,8 @@ pub struct Plan {
     candidates: Vec<Candidate>,
     /// Parados, mas sem saves achados: não são propostos.
     without_saves: Vec<String>,
+    /// Os saves não cabem no disco que os guarda, e a cópia deles vem antes de desinstalar.
+    saves_too_big: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -54,10 +56,9 @@ fn target(app: &AppHandle, copy: i64) -> Result<Option<(String, i64)>> {
         )
         .optional()?;
     Ok(match stopped {
-        Some((folder, done, total)) => room
-            .disk_bytes
-            .or(total)
-            .map(|need| (folder, need - done.unwrap_or(0))),
+        Some((folder, done, total)) => {
+            sizes::still_needed(room.disk_bytes, total, done).map(|need| (folder, need))
+        }
         None => room
             .disk_bytes
             .or(room.download_bytes)
@@ -195,6 +196,7 @@ pub async fn plan(app: &AppHandle, copy: i64) -> Result<Option<Plan>> {
         missing_bytes: missing,
         candidates: Vec::new(),
         without_saves: Vec::new(),
+        saves_too_big: Vec::new(),
     };
     if here.is_empty() {
         return Ok(Some(plan));
@@ -203,7 +205,9 @@ pub async fn plan(app: &AppHandle, copy: i64) -> Result<Option<Plan>> {
     let app = app.clone();
     let plan = tauri::async_runtime::spawn_blocking(move || -> Result<Plan> {
         let data = app.path().app_data_dir()?.display().to_string();
-        let same_disk = sizes::drive_of(&data).is_some_and(|d| d.path == plan.drive);
+        let kept_on = sizes::drive_of(&data);
+        let same_disk = kept_on.as_ref().is_some_and(|d| d.path == plan.drive);
+        let free = kept_on.map(|d| d.free_bytes as i64);
         for (item, size) in here {
             let copy = saves::copy(&app.state::<Database>().lock(), item.copy_id)?;
             // Os mesmos caminhos que `saves::archive` guarda.
@@ -216,7 +220,11 @@ pub async fn plan(app: &AppHandle, copy: i64) -> Result<Option<Plan>> {
                 plan.without_saves.push(item.title);
                 continue;
             }
-            let kept = found.iter().map(|path| bytes(path)).sum();
+            let kept: i64 = found.iter().map(|path| bytes(path)).sum();
+            if free.is_some_and(|free| kept > free) {
+                plan.saves_too_big.push(item.title);
+                continue;
+            }
             plan.candidates.push(Candidate {
                 copy_id: item.copy_id,
                 title: item.title,

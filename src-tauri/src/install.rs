@@ -317,11 +317,9 @@ pub fn view(app: &AppHandle) -> Result<Vec<Download>> {
                 ahead = Some(item.title.clone());
             }
             "failed" if item.fix.as_deref() == Some(Fix::Disk.as_str()) => {
-                item.missing_bytes = item
-                    .disk_bytes
-                    .or(item.total_bytes)
-                    .map(|needed| needed - item.done_bytes.unwrap_or(0))
-                    .and_then(|needed| sizes::missing(&item.folder, needed));
+                item.missing_bytes =
+                    sizes::still_needed(item.disk_bytes, item.total_bytes, item.done_bytes)
+                        .and_then(|needed| sizes::missing(&item.folder, needed));
             }
             _ => {}
         }

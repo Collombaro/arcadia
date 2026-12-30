@@ -208,6 +208,8 @@ export interface RoomPlan {
   candidates: RoomCandidate[];
   /** Parados, mas sem saves achados. */
   withoutSaves: string[];
+  /** Parados, mas sem espaço para guardar os saves antes de desinstalar. */
+  savesTooBig: string[];
 }
 
 export interface Comparison {

@@ -107,7 +107,7 @@ export function MakeRoom({ copy, download, onClose }: Props) {
             <p className="pb-3 font-medium">
               {t("Faltam {falta} em {disco}", { falta: size(plan.missingBytes), disco: driveName(plan.drive) })}
             </p>
-            {!candidates.length && !plan.withoutSaves.length && <p>{t("Não há jogo parado há mais de 90 dias nesse disco.")}</p>}
+            {!candidates.length && !plan.withoutSaves.length && !plan.savesTooBig.length && <p>{t("Não há jogo parado há mais de 90 dias nesse disco.")}</p>}
             {candidates.length > 0 && !possible && (
               <p className="pb-3">
                 {t("Arquivando todos, sairiam {total}, e ainda faltariam {falta}.", {
@@ -148,6 +148,11 @@ export function MakeRoom({ copy, download, onClose }: Props) {
                 {t("Sem saves achados, não proponho: {jogos}. Dá para desinstalar em Gerenciar.", {
                   jogos: plan.withoutSaves.join(", "),
                 })}
+              </p>
+            )}
+            {plan.savesTooBig.length > 0 && (
+              <p className="border-t border-line py-2 text-sm text-soft">
+                {t("Sem espaço para guardar os saves antes, não proponho: {jogos}.", { jogos: plan.savesTooBig.join(", ") })}
               </p>
             )}
             {possible && (
