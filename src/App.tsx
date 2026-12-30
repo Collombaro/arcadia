@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { LoginNotice } from "./components/LoginNotice";
 import { NoticeBar } from "./components/NoticeBar";
 import { NotePrompt } from "./components/NotePrompt";
+import { Opening, openingPending } from "./components/Opening";
 import { PrNotice, usePr } from "./components/PrNotice";
 import { TopBar, type View } from "./components/TopBar";
 import { UpdateNotice } from "./components/UpdateNotice";
 import { api, onLibraryChanged, type Filters, type Settings, type Theme } from "./lib/api";
-import { keep, load } from "./lib/saved";
+import { forgetUpdated, keep, load, openedVersion } from "./lib/saved";
 import { applyTheme, storedTheme } from "./lib/theme";
 import { useQuery } from "./lib/useQuery";
 import { DownloadsPage } from "./pages/DownloadsPage";
@@ -56,6 +57,16 @@ export default function App() {
   }, [view, filters]);
   const summary = useQuery(api.librarySummary);
   const pr = usePr();
+  /** A tela de abertura. "leaving": ela já está saindo, e tudo atrás pode montar. */
+  const [opening, setOpening] = useState<"waiting" | "leaving" | "done">(() => (openingPending() ? "waiting" : "done"));
+  const waiting = opening === "waiting";
+  const [updated, setUpdated] = useState<string>();
+  useEffect(() => {
+    api.appInfo().then(
+      (info) => setUpdated(openedVersion(info.version)),
+      () => {},
+    );
+  }, []);
   const [revision, setRevision] = useState(0);
   const [attention, setAttention] = useState({ removed: 0, keys: 0 });
   const [settings, setSettings] = useState<Settings>({ cardSize: "medium", theme: "grafite", layout: "palco", noScreenshots: false, noBackups: false, noUpdateCheck: false, currency: "", discordStatus: false });
@@ -90,14 +101,11 @@ export default function App() {
   const scene = theme ? theme.scene : storedScene;
 
   const { reload } = summary;
-  useEffect(
-    () =>
-      onLibraryChanged(() => {
-        reload();
-        setRevision((n) => n + 1);
-      }),
-    [reload],
-  );
+  const refresh = useCallback(() => {
+    reload();
+    setRevision((n) => n + 1);
+  }, [reload]);
+  useEffect(() => onLibraryChanged(refresh), [refresh]);
 
   // F5 busca as novidades das lojas, sem recarregar a tela.
   useEffect(() => {
@@ -183,7 +191,8 @@ export default function App() {
   const vitrine = settings.layout === "vitrine" && !family && (summary.data?.total ?? 0) > 0;
 
   return (
-    <div className={`flex h-full ${side ? "" : "flex-col"} ${scene ? `scene-${scene}` : ""}`}>
+    <>
+    <div inert={opening !== "done"} className={`flex h-full ${side ? "" : "flex-col"} ${scene ? `scene-${scene}` : ""}`}>
       <TopBar
         side={side}
         onController={() => setController(true)}
@@ -197,11 +206,19 @@ export default function App() {
         testing={!!pr.state?.available}
       />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {!welcome && <UpdateNotice />}
+      {!welcome && (
+        <UpdateNotice
+          updated={updated}
+          onCloseUpdated={() => {
+            forgetUpdated();
+            setUpdated(undefined);
+          }}
+        />
+      )}
       <PrNotice state={pr.state} reload={pr.reload} />
       {!welcome && <LoginNotice stores={summary.data?.stores ?? []} />}
       <main key={view.page} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
-        {view.page === "library" && vitrine && !welcome && !search && !opened && !controller && (
+        {view.page === "library" && vitrine && !waiting && !welcome && !search && !opened && !controller && (
           <Vitrine
             scene={theme?.scene ?? null}
             revision={revision}
@@ -258,7 +275,8 @@ export default function App() {
         {view.page === "pulls" && pr.state?.available && <PullRequestsPage state={pr.state} reload={pr.reload} />}
       </main>
       <NoticeBar />
-      <NotePrompt />
+      {/* Uma janela modal ficaria por cima da abertura. */}
+      {!waiting && <NotePrompt />}
       </div>
       {controller && (
         <Vitrine
@@ -269,5 +287,14 @@ export default function App() {
         />
       )}
     </div>
+    {opening !== "done" && (
+      <Opening
+        updated={updated}
+        onFinished={refresh}
+        onLeaving={() => setOpening("leaving")}
+        onDone={() => setOpening("done")}
+      />
+    )}
+    </>
   );
 }

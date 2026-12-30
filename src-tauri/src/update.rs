@@ -5,7 +5,7 @@
 use std::time::Duration;
 
 use serde::Serialize;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_updater::{Update, UpdaterExt};
 use tokio::sync::{RwLock, RwLockReadGuard};
 
@@ -140,6 +140,30 @@ fn idle(app: &AppHandle) -> Result<()> {
     refuse(playing, queued || vault)
 }
 
+/// Quanto já baixou, em pontos percentuais, para avisar a interface só quando muda.
+#[derive(Default)]
+struct Progress {
+    done: u64,
+    /// O último aviso. `Some(None)`: já avisou que o tamanho é desconhecido.
+    told: Option<Option<u64>>,
+}
+
+impl Progress {
+    /// `Some` quando há o que avisar: a fração de 0 a 1, ou nada se o tamanho é
+    /// desconhecido.
+    fn add(&mut self, chunk: usize, total: Option<u64>) -> Option<Option<f64>> {
+        self.done = self.done.saturating_add(chunk as u64);
+        let percent = total
+            .filter(|total| *total > 0)
+            .map(|total| (self.done.saturating_mul(100) / total).min(100));
+        if self.told == Some(percent) {
+            return None;
+        }
+        self.told = Some(percent);
+        Some(percent.map(|percent| percent as f64 / 100.0))
+    }
+}
+
 /// Baixa, confere a assinatura e instala. No Windows o app fecha e o instalador o
 /// abre de novo.
 pub async fn install(app: &AppHandle) -> Result<()> {
@@ -154,7 +178,18 @@ pub async fn install(app: &AppHandle) -> Result<()> {
         return Ok(());
     };
     update.timeout = Some(DOWNLOAD_LIMIT);
-    let bytes = update.download(|_, _| {}, || {}).await.map_err(failed)?;
+    let mut progress = Progress::default();
+    let bytes = update
+        .download(
+            |chunk, total| {
+                if let Some(fraction) = progress.add(chunk, total) {
+                    let _ = app.emit("update-progress", fraction);
+                }
+            },
+            || {},
+        )
+        .await
+        .map_err(failed)?;
     // O download demora: algo pode ter começado no meio. Daqui até o app fechar,
     // nada novo começa.
     let _gate = GATE.try_write().map_err(|_| working())?;
@@ -184,6 +219,18 @@ mod tests {
         let installing = GATE.try_write().unwrap();
         assert!(work().is_err());
         drop(installing);
+    }
+
+    #[test]
+    fn reports_the_download_once_per_percent() {
+        let mut progress = Progress::default();
+        assert_eq!(progress.add(1, Some(1000)), Some(Some(0.0)));
+        assert_eq!(progress.add(1, Some(1000)), None);
+        assert_eq!(progress.add(8, Some(1000)), Some(Some(0.01)));
+        assert_eq!(progress.add(5000, Some(1000)), Some(Some(1.0)));
+        let mut unknown = Progress::default();
+        assert_eq!(unknown.add(10, None), Some(None));
+        assert_eq!(unknown.add(10, None), None);
     }
 
     #[test]

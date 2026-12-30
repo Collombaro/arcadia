@@ -442,6 +442,8 @@ export interface LibrarySummary {
   /** Jogos que só a Família Steam tem, sem os ocultos. `null`: nenhum, nem oculto. */
   family: number | null;
   stores: StoreStatus[];
+  /** A sincronização da abertura já foi disparada. */
+  syncStarted: boolean;
 }
 
 export interface StoreStatus {
@@ -451,6 +453,8 @@ export interface StoreStatus {
   username: string | null;
   lastSyncAt: string | null;
   busy: boolean;
+  /** Sincronizando, e não conectando ou desconectando. */
+  syncing: boolean;
   error: string | null;
   fix: Fix | null;
 }
@@ -794,6 +798,12 @@ export const api = {
 /** Contas, jogos ou o andamento de uma sincronização mudaram. */
 export function onLibraryChanged(callback: () => void): () => void {
   const unlisten = listen("library-changed", callback);
+  return () => void unlisten.then((stop) => stop());
+}
+
+/** Quanto da versão nova já baixou, de 0 a 1; `null` se o tamanho é desconhecido. */
+export function onUpdateProgress(callback: (fraction: number | null) => void): () => void {
+  const unlisten = listen<number | null>("update-progress", (event) => callback(event.payload));
   return () => void unlisten.then((stop) => stop());
 }
 
