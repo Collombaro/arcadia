@@ -1,0 +1,202 @@
+# Compila a Arcádia Teste de um pull request (ou da develop) para o mantenedor testar. O artefato
+# é o instalador cifrado para a chave que a Arcádia Teste dele mandou no pedido.
+#
+# O job `build` RODA CÓDIGO DO PULL REQUEST. Por isso este workflow NUNCA deve ganhar segredo,
+# ambiente nem cache. Quem confere o autor do pull request é o job `gate`, que não baixa código.
+#
+# O app sempre pede a execução na main, então só vale a versão deste arquivo que está lá.
+name: Test build
+run-name: ${{ inputs.pr == '0' && 'Teste da develop' || format('Teste do PR {0}', inputs.pr) }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Número do pull request, ou 0 para a develop
+        type: string
+        required: true
+      head_sha:
+        description: Último commit do pull request (40 zeros para a develop)
+        type: string
+        required: true
+      public_key:
+        description: Chave pública X25519 em base64
+        type: string
+        required: true
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  gate:
+    name: Conferir o pedido
+    if: >-
+      github.actor_id == '169511979'
+      && github.triggering_actor == github.repository_owner
+      && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    steps:
+      - name: Validar os dados do pedido
+        env:
+          LC_ALL: C
+          PR: ${{ inputs.pr }}
+          HEAD_SHA: ${{ inputs.head_sha }}
+          PUBLIC_KEY: ${{ inputs.public_key }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          [[ $PR =~ ^(0|[1-9][0-9]{0,6})$ ]] || fail "O número do pull request é inválido."
+          [[ $HEAD_SHA =~ ^[0-9a-f]{40}$ ]] || fail "O commit precisa ter 40 caracteres hexadecimais minúsculos."
+          # 43 caracteres e um "=" são exatamente 32 bytes.
+          [[ $PUBLIC_KEY =~ ^[A-Za-z0-9+/]{43}=$ ]] || fail "A chave pública precisa ter 32 bytes em base64."
+          if [ "$PR" = 0 ] && [[ ! $HEAD_SHA =~ ^0{40}$ ]]; then
+            fail "Para a develop, o commit precisa ser de 40 zeros."
+          fi
+
+      - name: Conferir de quem é o pull request
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr }}
+          HEAD_SHA: ${{ inputs.head_sha }}
+        run: |
+          node --input-type=module - <<'EOF'
+          const OWNER_ID = 169511979;
+          const { PR, HEAD_SHA, GITHUB_TOKEN, GITHUB_API_URL, GITHUB_REPOSITORY } = process.env;
+
+          function fail(reason) {
+            console.log(`::error::${reason}`);
+            process.exit(1);
+          }
+
+          if (PR !== "0") {
+            let pull;
+            try {
+              const response = await fetch(`${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/pulls/${PR}`, {
+                headers: { accept: "application/vnd.github+json", authorization: `Bearer ${GITHUB_TOKEN}` },
+                signal: AbortSignal.timeout(30_000),
+              });
+              if (!response.ok) fail(`O GitHub respondeu ${response.status} ao consultar o pull request.`);
+              pull = await response.json();
+            } catch {
+              fail("Não deu para consultar o pull request no GitHub.");
+            }
+            if (pull?.state !== "open") fail("O pull request não está aberto.");
+            if (pull.base?.ref !== "develop") fail("O pull request não aponta para a develop.");
+            if (pull.head?.sha !== HEAD_SHA) fail("O pull request mudou: o último commit é outro.");
+            if (pull.user?.id !== OWNER_ID) fail("O pull request não é do mantenedor.");
+            const repo = pull.head.repo?.id;
+            if (!Number.isInteger(repo) || repo !== pull.base.repo?.id) {
+              fail("A branch do pull request não está no próprio repositório.");
+            }
+          }
+          EOF
+
+  build:
+    name: Compilar e cifrar
+    needs: gate
+    if: >-
+      github.actor_id == '169511979'
+      && github.triggering_actor == github.repository_owner
+      && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.pr == '0' && 'develop' || format('refs/pull/{0}/merge', inputs.pr) }}
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Conferir o código baixado
+        id: source
+        env:
+          PR: ${{ inputs.pr }}
+          HEAD_SHA: ${{ inputs.head_sha }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          if [ "$PR" != 0 ]; then
+            parent=$(git rev-parse --verify 'HEAD^2') || fail "O código baixado não é a soma do pull request com a develop."
+            [ "$parent" = "$HEAD_SHA" ] || fail "O pull request mudou: o código baixado é de outro commit."
+          fi
+          [ -f src-tauri/src/pr_builds.rs ] || fail "Este código não tem como voltar para a develop (falta src-tauri/src/pr_builds.rs)."
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          package-manager-cache: false
+
+      - name: Dependências do sistema
+        run: |
+          bash scripts/preparar-linux.sh
+          # O makensis, que gera o instalador, vem no pacote nsis.
+          sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nsis >/dev/null
+
+      - name: Compilar
+        env:
+          PR: ${{ inputs.pr }}
+        run: |
+          if [ "$PR" != 0 ]; then export ARCADIA_TEST_PR="$PR"; fi
+          npm run build:teste -- --target x86_64-pc-windows-gnu
+
+      - name: Cifrar o instalador
+        env:
+          PR: ${{ inputs.pr }}
+          PUBLIC_KEY: ${{ inputs.public_key }}
+          SHA: ${{ steps.source.outputs.sha }}
+          BUNDLE: src-tauri/target/x86_64-pc-windows-gnu/release/bundle/nsis
+          OUTPUT: ${{ runner.temp }}/build.enc
+        run: |
+          shopt -s nullglob
+          installers=("$BUNDLE"/*-setup.exe)
+          if [ "${#installers[@]}" -ne 1 ]; then
+            echo "::error::Esperava um instalador em $BUNDLE e achei ${#installers[@]}."
+            exit 1
+          fi
+          INSTALLER="${installers[0]}" node --input-type=module - <<'EOF'
+          import {
+            createCipheriv,
+            createPublicKey,
+            diffieHellman,
+            generateKeyPairSync,
+            hkdfSync,
+            randomBytes,
+          } from "node:crypto";
+          import { readFileSync, writeFileSync } from "node:fs";
+
+          const { PR, SHA, PUBLIC_KEY, INSTALLER, OUTPUT } = process.env;
+          const appKey = Buffer.from(PUBLIC_KEY, "base64");
+          const ephemeral = generateKeyPairSync("x25519");
+          const ephemeralKey = Buffer.from(ephemeral.publicKey.export({ format: "jwk" }).x, "base64url");
+          const secret = diffieHellman({
+            privateKey: ephemeral.privateKey,
+            publicKey: createPublicKey({
+              key: { kty: "OKP", crv: "X25519", x: appKey.toString("base64url") },
+              format: "jwk",
+            }),
+          });
+          const salt = Buffer.concat([ephemeralKey, appKey]);
+          const key = Buffer.from(hkdfSync("sha256", secret, salt, "arcadia-teste-build-v1", 32));
+          const nonce = randomBytes(12);
+          const cipher = createCipheriv("aes-256-gcm", key, nonce);
+          cipher.setAAD(Buffer.from(`${PR}:${SHA}`, "utf8"));
+          const encrypted = Buffer.concat([cipher.update(readFileSync(INSTALLER)), cipher.final()]);
+          writeFileSync(
+            OUTPUT,
+            Buffer.concat([Buffer.from("ARC1"), ephemeralKey, nonce, encrypted, cipher.getAuthTag()]),
+          );
+          EOF
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: arcadia-teste-${{ steps.source.outputs.sha }}
+          path: ${{ runner.temp }}/build.enc
+          retention-days: 1
+          if-no-files-found: error
