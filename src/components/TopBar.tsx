@@ -4,6 +4,7 @@ import type { Download, LibrarySummary, Store } from "../lib/api";
 import { useDownloads } from "../lib/downloads";
 import { STORE_NAME } from "../lib/stores";
 import { t } from "../lib/i18n";
+import { Logo } from "./Logo";
 
 export type View =
   | { page: "library"; store: Store | null; family?: boolean }
@@ -73,7 +74,7 @@ export function TopBar({ view, onNavigate, summary, searchable, search, onSearch
             : "bar flex h-14 shrink-0 items-stretch gap-x-3 px-4 text-sm [--tab-inset:calc(50%-16px)] 2xl:gap-x-5 2xl:px-8 2xl:text-base"
         }
       >
-        <span className={`title-wide text-lg [font-weight:max(600,var(--title-weight))] ${side ? "" : "self-center"}`}>Arcádia</span>
+        <Logo className={`text-lg [font-weight:max(600,var(--title-weight))] ${side ? "" : "self-center"}`} />
 
         {/* Só as lojas conectadas viram aba; as outras ficam em Integrações. */}
         <nav
