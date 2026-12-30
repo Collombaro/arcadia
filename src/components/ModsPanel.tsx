@@ -60,7 +60,7 @@ export function ModsPanel({ group, steam, onClose }: Props) {
       {loading && <p className="text-soft">{t("Procurando mods")}</p>}
       {data && !data.length && (
         <p className="max-w-3xl text-soft">
-          {t("Não achei mods deste jogo. A Arcádia vê os da Oficina Steam, os que o Vortex instalou e, no Minecraft, os do CurseForge.")}
+          {t("Não achei mods instalados neste jogo. A Arcádia vê os da Oficina Steam, os que o Vortex instalou e, no Minecraft, os do CurseForge.")}
         </p>
       )}
       {headings.map((title) => (

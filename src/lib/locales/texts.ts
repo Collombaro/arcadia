@@ -38,7 +38,7 @@ export const TEXTS: [string, string, string][] = [
   ["Abrir a página de chaves", "Open the keys page", "Abrir la página de claves"],
   ["Chave pessoal", "Personal key", "Clave personal"],
   ["Procurando mods", "Looking for mods", "Buscando mods"],
-  ["Não achei mods deste jogo. A Arcádia vê os da Oficina Steam, os que o Vortex instalou e, no Minecraft, os do CurseForge.", "No mods found for this game. Arcádia sees Steam Workshop items, mods installed by Vortex and, for Minecraft, CurseForge ones.", "No encontré mods de este juego. Arcádia ve los de Steam Workshop, los que instaló Vortex y, en Minecraft, los de CurseForge."],
+  ["Não achei mods instalados neste jogo. A Arcádia vê os da Oficina Steam, os que o Vortex instalou e, no Minecraft, os do CurseForge.", "No installed mods found for this game. Arcádia sees Steam Workshop items, mods installed by Vortex and, for Minecraft, CurseForge ones.", "No encontré mods instalados en este juego. Arcádia ve los de Steam Workshop, los que instaló Vortex y, en Minecraft, los de CurseForge."],
   ["Mostrar todos os {length}", "Show all {length}", "Mostrar los {length}"],
   ["Coleção", "Collection", "Colección"],
   ["Trazer de outro programa", "Bring from another app", "Traer de otro programa"],
