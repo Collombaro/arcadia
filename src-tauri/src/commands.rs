@@ -192,6 +192,9 @@ pub struct LibraryStatus {
     total: i64,
     family: Option<i64>,
     stores: Vec<StoreStatus>,
+    /// A abertura espera isto antes de concluir que não há nada sincronizando.
+    #[serde(rename = "syncStarted")]
+    sync_started: bool,
 }
 
 #[tauri::command(async)]
@@ -204,6 +207,8 @@ pub fn library_summary(
         family,
         stores,
     } = library::summary(&db.lock())?;
+    // Lido antes das lojas: se já era verdade, todas já tinham sido marcadas.
+    let sync_started = sync.started();
     let stores = stores
         .into_iter()
         .map(|summary| StoreStatus {
@@ -215,6 +220,7 @@ pub fn library_summary(
         total,
         family,
         stores,
+        sync_started,
     })
 }
 

@@ -5,6 +5,7 @@ import { useDownloads } from "../lib/downloads";
 import { STORE_NAME } from "../lib/stores";
 import { t } from "../lib/i18n";
 import { Logo } from "./Logo";
+import { ProgressLine, syncText, useSyncIndicator } from "./SyncIndicator";
 
 export type View =
   | { page: "library"; store: Store | null; family?: boolean }
@@ -47,6 +48,8 @@ export function TopBar({ view, onNavigate, summary, searchable, search, onSearch
   const family = view.page === "library" && !!view.family;
   const store = view.page === "library" ? view.store : undefined;
   const downloads = useDownloads(progressLabel);
+  const sync = useSyncIndicator(summary);
+  const syncLabel = sync && syncText(sync);
   // Os jogos da Família Steam ficam dentro da aba da Steam.
   const steam = summary?.stores.find((s) => s.store === "steam");
   const options: [string, number, boolean][] | false = store === "steam" &&
@@ -73,8 +76,8 @@ export function TopBar({ view, onNavigate, summary, searchable, search, onSearch
       <header
         className={
           side
-            ? "flex w-48 shrink-0 flex-col items-stretch gap-5 overflow-y-auto border-r border-line px-5 py-5 [background:var(--sheet-fill)] [--tab-inset:0px]"
-            : "bar flex h-14 shrink-0 items-stretch gap-x-3 px-4 text-sm [--tab-inset:calc(50%-16px)] 2xl:gap-x-5 2xl:px-8 2xl:text-base"
+            ? "relative flex w-48 shrink-0 flex-col items-stretch gap-5 overflow-y-auto border-r border-line px-5 py-5 [background:var(--sheet-fill)] [--tab-inset:0px]"
+            : "bar relative flex h-14 shrink-0 items-stretch gap-x-3 px-4 text-sm [--tab-inset:calc(50%-16px)] 2xl:gap-x-5 2xl:px-8 2xl:text-base"
         }
       >
         <Logo className={`text-lg [font-weight:max(600,var(--title-weight))] ${side ? "" : "self-center"}`} />
@@ -125,6 +128,18 @@ export function TopBar({ view, onNavigate, summary, searchable, search, onSearch
           aria-label="App"
           className={side ? "order-3 mt-auto flex flex-col items-start gap-1" : `flex gap-3 2xl:gap-4 ${searchable ? "" : "ml-auto"}`}
         >
+          {sync && (
+            <button
+              type="button"
+              onClick={() => onNavigate({ page: "integrations" })}
+              title={syncLabel}
+              className={`text-narrow truncate ${side ? "max-w-full text-left text-sm" : "min-w-0 self-center max-[1149px]:max-w-40"} ${
+                sync.kind === "failed" ? "text-danger" : "text-ink"
+              }`}
+            >
+              {syncLabel}
+            </button>
+          )}
           {summary && summary.total > 0 && (
             <Tab
               active={view.page === "downloads"}
@@ -150,6 +165,11 @@ export function TopBar({ view, onNavigate, summary, searchable, search, onSearch
             testing={testing}
           />
         </nav>
+        {/* Fora do botão, para o leitor de tela ouvir mesmo quando ele acabou de aparecer. */}
+        <span role="status" className="sr-only">
+          {syncLabel}
+        </span>
+        {sync?.kind === "syncing" && <ProgressLine fraction={sync.fraction} className="absolute inset-x-0 bottom-0" />}
       </header>
       {!side && links && (
         <nav aria-label="Steam" className="bar flex h-10 shrink-0 items-center gap-5 border-t border-line px-4 text-sm 2xl:px-8">
