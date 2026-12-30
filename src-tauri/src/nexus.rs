@@ -62,6 +62,13 @@ fn cancelled(id: i64) -> bool {
         .unwrap_or(false)
 }
 
+/// Volta quando a pessoa cancelar, mesmo com o download na fila ou sem receber nada.
+async fn until_cancelled(id: i64) {
+    while !cancelled(id) {
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+}
+
 fn action(message: impl Into<String>) -> Error {
     Error::Action(message.into())
 }
@@ -230,7 +237,10 @@ fn begin(app: &AppHandle, link: &str) -> Result<()> {
     };
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        let result = download(&app, &root, id, &link, &account.key).await;
+        let result = tokio::select! {
+            result = download(&app, &root, id, &link, &account.key) => result,
+            () = until_cancelled(id) => Ok(()),
+        };
         let db = app.state::<Database>();
         {
             let conn = db.lock();
@@ -286,6 +296,14 @@ fn register(conn: &Connection, root: &Path, link: &Link) -> Result<Option<i64>> 
 
 /// `Downloads\Arcadia\Mods`, ou a pasta de dados se o Windows não disser qual é.
 fn root(app: &AppHandle) -> Result<PathBuf> {
+    // Os mods inventados do exemplo não podem apontar para arquivos de verdade.
+    if demo::requested() {
+        return Ok(app
+            .path()
+            .app_local_data_dir()?
+            .join("exemplo")
+            .join("Mods"));
+    }
     let base = app
         .path()
         .download_dir()
@@ -397,16 +415,10 @@ async fn download(app: &AppHandle, root: &Path, id: i64, link: &Link, key: &str)
     };
     let _ = app.emit(CHANGED, ());
     let _turn = TURN.acquire().await.map_err(|e| action(e.to_string()))?;
-    if cancelled(id) {
-        return Ok(());
-    }
     std::fs::create_dir_all(&dir)?;
     let part = dir.join(format!("{name}.part"));
     let mut reported = 0;
     let done = fetch(&url, &part, info.size_in_bytes, |done, total| {
-        if cancelled(id) {
-            return false;
-        }
         if reported == 0 || done - reported >= REPORT_EVERY {
             reported = done;
             let _ = app.state::<Database>().lock().execute(
@@ -416,12 +428,8 @@ async fn download(app: &AppHandle, root: &Path, id: i64, link: &Link, key: &str)
             );
             let _ = app.emit(CHANGED, ());
         }
-        true
     })
     .await?;
-    let Some(done) = done else {
-        return Ok(());
-    };
     std::fs::rename(&part, dir.join(&name))?;
     app.state::<Database>().lock().execute(
         "UPDATE mod_downloads SET state = 'done', done_bytes = ?2, total_bytes = ?2 WHERE id = ?1",
@@ -430,20 +438,20 @@ async fn download(app: &AppHandle, root: &Path, id: i64, link: &Link, key: &str)
     Ok(())
 }
 
-/// Baixa para `part`, continuando de onde parou. `None` se `progress` mandar parar.
+/// Baixa para `part`, continuando de onde parou.
 async fn fetch(
     url: &str,
     part: &Path,
     expected: Option<u64>,
-    mut progress: impl FnMut(u64, Option<u64>) -> bool,
-) -> Result<Option<u64>> {
+    mut progress: impl FnMut(u64, Option<u64>),
+) -> Result<u64> {
     let mut have = std::fs::metadata(part).map_or(0, |m| m.len());
     if expected.is_some_and(|size| have > size) {
         std::fs::remove_file(part)?;
         have = 0;
     }
     if have > 0 && expected == Some(have) {
-        return Ok(Some(have));
+        return Ok(have);
     }
     let mut request = HTTP.get(url).timeout(DOWNLOAD_LIMIT);
     if have > 0 {
@@ -466,9 +474,7 @@ async fn fetch(
         let Some(chunk) = chunk else { break };
         file.write_all(&chunk)?;
         done += chunk.len() as u64;
-        if !progress(done, total) {
-            return Ok(None);
-        }
+        progress(done, total);
     }
     file.flush()?;
     if [total, expected]
@@ -483,7 +489,7 @@ async fn fetch(
             "O arquivo veio incompleto. Baixe de novo pelo site.",
         ));
     }
-    Ok(Some(done))
+    Ok(done)
 }
 
 /// O nome do arquivo na pasta. O do Nexus já leva os números do mod; se mesmo assim
@@ -504,14 +510,18 @@ fn free_name(conn: &Connection, dir: &Path, link: &Link, wanted: &str) -> Result
     let mut name = base.clone();
     let mut tries = 1;
     loop {
+        // O download passa antes por `<nome>.part`, que também não pode ser de outro.
+        let part = format!("{name}.part");
         let listed: bool = conn.query_row(
             "SELECT EXISTS (SELECT 1 FROM mod_downloads
-                             WHERE domain = ?1 AND file = ?2 COLLATE NOCASE)",
-            (&link.domain, &name),
+                             WHERE domain = ?1
+                               AND (file COLLATE NOCASE IN (?2, ?3)
+                                    OR file || '.part' = ?2 COLLATE NOCASE))",
+            (&link.domain, &name, &part),
             |row| row.get(0),
         )?;
         // O que está na pasta e fora da lista pode ser da pessoa.
-        if !listed && !dir.join(&name).exists() {
+        if !listed && !dir.join(&name).exists() && !dir.join(&part).exists() {
             return Ok(name);
         }
         name = match tries {
@@ -884,6 +894,12 @@ mod tests {
         std::fs::write(folder.join(format!("2-{name}")), "x").unwrap();
         assert_eq!(free(2, name.as_str()), format!("2-2-{name}"));
         assert_eq!(free(2, "da pessoa.txt"), "2-da pessoa.txt");
+        // Nem o arquivo temporário: nem o de outro download, nem um que já estava lá.
+        let temporary = format!("{name}.part");
+        let other = free_name(&conn, &folder, &link("jogo", 2), &temporary).unwrap();
+        assert_eq!(other, format!("2-{temporary}"));
+        std::fs::write(folder.join("solto.zip.part"), "x").unwrap();
+        assert_eq!(free(2, "solto.zip"), "2-solto.zip");
         // Baixar de novo o mesmo arquivo mantém o nome.
         assert_eq!(free(1, "outro.zip"), name);
 
@@ -919,6 +935,31 @@ mod tests {
         assert_eq!(account(&vault).unwrap().unwrap().name, "Ana");
         credentials::save(&vault, VAULT_KEY, "lixo").unwrap();
         assert!(account(&vault).is_err());
+    }
+
+    #[test]
+    fn cancelling_does_not_wait_for_the_turn() {
+        tauri::async_runtime::block_on(async {
+            let id = -1;
+            active().get_or_insert_default().insert(id, false);
+            let limit = Duration::from_secs(5);
+            assert!(
+                tokio::time::timeout(Duration::from_millis(300), until_cancelled(id))
+                    .await
+                    .is_err()
+            );
+            active().get_or_insert_default().insert(id, true);
+            let queue = Semaphore::new(0);
+            let cancelled = tokio::time::timeout(limit, async {
+                tokio::select! {
+                    _ = queue.acquire() => false,
+                    () = until_cancelled(id) => true,
+                }
+            })
+            .await;
+            active().get_or_insert_default().remove(&id);
+            assert_eq!(cancelled.ok(), Some(true));
+        });
     }
 
     /// Um servidor local que entrega `body` e entende `Range`.
@@ -958,16 +999,13 @@ mod tests {
             let part = dir.path().join("mod.zip.part");
             let url = serve(b"abcdef").await;
             std::fs::write(&part, "abc").unwrap();
-            let done = fetch(&url, &part, Some(6), |_, _| true).await.unwrap();
-            assert_eq!(done, Some(6));
+            let done = fetch(&url, &part, Some(6), |_, _| ()).await.unwrap();
+            assert_eq!(done, 6);
             assert_eq!(std::fs::read(&part).unwrap(), b"abcdef");
 
             std::fs::remove_file(&part).unwrap();
-            assert_eq!(fetch(&url, &part, None, |_, _| false).await.unwrap(), None);
-
             // O servidor entregou tudo o que prometeu, mas não o que o Nexus informou.
-            std::fs::remove_file(&part).unwrap();
-            assert!(fetch(&url, &part, Some(9), |_, _| true).await.is_err());
+            assert!(fetch(&url, &part, Some(9), |_, _| ()).await.is_err());
             assert!(!part.exists());
         });
     }
