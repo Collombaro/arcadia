@@ -29,17 +29,60 @@ function Content({ state, reload }: Props) {
   const { failure, busy, run } = usePrAction(reload);
   const [copied, setCopied] = useState<string>();
 
-  if (state.running !== null) {
+  const { running } = state;
+  const error = failure ?? state.error;
+  const phase = state.build?.phase;
+  const inProgress = phase !== undefined && phase !== "failed";
+  const code = state.loginCode ?? "";
+  const loginCode = (
+    <>
+      <p className="font-mono text-4xl select-all">{code}</p>
+      <p className="mt-3 pb-4 text-soft">{t("Cole o código na página do GitHub. Esta tela muda sozinha.")}</p>
+      {failure && <ErrorText>{failure}</ErrorText>}
+      <div className="flex flex-wrap gap-x-5">
+        <TextButton onClick={() => run(() => navigator.clipboard.writeText(code).then(() => setCopied(code)))}>
+          {copied === code ? t("Código copiado") : t("Copiar o código")}
+        </TextButton>
+        <TextButton onClick={() => run(() => api.openGithub("login", 0))}>{t("Abrir o GitHub")}</TextButton>
+        <TextButton onClick={() => run(api.prLogout)}>{t("Cancelar")}</TextButton>
+      </div>
+    </>
+  );
+
+  if (running !== null) {
     return (
       <>
-        <p>{t("Você está testando o PR {number}.", { number: state.running })}</p>
+        <p>{t("Você está testando o PR {number}.", { number: running })}</p>
         <p className="mt-2 pb-4 text-soft">
           {t("O que você mudar aqui não aparece na develop. Jogos e mods instalados continuam no PC.")}
         </p>
-        {failure && <ErrorText>{failure}</ErrorText>}
-        <button type="button" disabled={busy} onClick={() => run(api.returnToDevelop)} className="primary px-5 py-1.5">
-          {t("Voltar para a develop")}
-        </button>
+        {state.configured && (
+          <p className="pb-4 text-soft">
+            {t("Instalar de novo compila a versão mais nova deste PR. Pode levar alguns minutos.")}
+          </p>
+        )}
+        {state.login === "waiting" ? (
+          loginCode
+        ) : (
+          <>
+            {error && <ErrorText>{error}</ErrorText>}
+            <div className="flex flex-wrap items-baseline gap-x-5 gap-y-2">
+              <button type="button" disabled={busy} onClick={() => run(api.returnToDevelop)} className="primary px-5 py-1.5">
+                {t("Voltar para a develop")}
+              </button>
+              {state.login === "in" && (
+                <TextButton onClick={() => run(() => api.testPr(running, null))} disabled={busy || inProgress}>
+                  {t("Instalar de novo")}
+                </TextButton>
+              )}
+              {state.login === "out" && state.configured && (
+                <TextButton onClick={() => run(api.prLogin)} disabled={busy}>
+                  {t("Entrar com o GitHub")}
+                </TextButton>
+              )}
+            </div>
+          </>
+        )}
       </>
     );
   }
@@ -54,7 +97,6 @@ function Content({ state, reload }: Props) {
   }
 
   if (state.login === "out") {
-    const error = failure ?? state.error;
     return (
       <>
         <p className="pb-4 text-soft">
@@ -68,25 +110,8 @@ function Content({ state, reload }: Props) {
     );
   }
 
-  if (state.login === "waiting") {
-    const code = state.loginCode ?? "";
-    return (
-      <>
-        <p className="font-mono text-4xl select-all">{code}</p>
-        <p className="mt-3 pb-4 text-soft">{t("Cole o código na página do GitHub. Esta tela muda sozinha.")}</p>
-        {failure && <ErrorText>{failure}</ErrorText>}
-        <div className="flex flex-wrap gap-x-5">
-          <TextButton onClick={() => run(() => navigator.clipboard.writeText(code).then(() => setCopied(code)))}>
-            {copied === code ? t("Código copiado") : t("Copiar o código")}
-          </TextButton>
-          <TextButton onClick={() => run(() => api.openGithub("login", 0))}>{t("Abrir o GitHub")}</TextButton>
-          <TextButton onClick={() => run(api.prLogout)}>{t("Cancelar")}</TextButton>
-        </div>
-      </>
-    );
-  }
+  if (state.login === "waiting") return loginCode;
 
-  const phase = state.build?.phase;
   return (
     <List
       reload={reload}

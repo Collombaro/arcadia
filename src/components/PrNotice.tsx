@@ -84,12 +84,13 @@ export function PrNotice({ state, reload }: { state?: PrState; reload: () => Pro
   let content;
   let error = failure;
 
-  if (running !== null) {
+  if (running !== null && !build) {
     if (later) return null;
     content = (
       <>
         <span>{t("Você está testando o PR {number}.", { number: running })}</span>
         {state.recreated && <span>{t("Este PR mudou o banco, e a cópia foi refeita a partir da sua Arcádia Teste.")}</span>}
+        {state.login === "in" && button(t("Instalar de novo"), () => api.testPr(running, null))}
         {button(t("Voltar para a develop"), api.returnToDevelop)}
         <TextButton onClick={() => setLater(true)}>{t("Depois")}</TextButton>
       </>

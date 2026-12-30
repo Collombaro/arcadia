@@ -110,9 +110,9 @@ pub async fn test_pr(
     app: AppHandle,
     builds: State<'_, pr_builds::Shared>,
     number: u32,
-    head_sha: String,
+    head_sha: Option<String>,
 ) -> Result<()> {
-    let run = builds.request(number, &head_sha).await?;
+    let run = builds.request(number, head_sha.as_deref()).await?;
     pr_builds::follow_in_background(app, run);
     Ok(())
 }

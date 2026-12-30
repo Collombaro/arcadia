@@ -104,7 +104,10 @@ fn install_local(app: &AppHandle) -> Result<()> {
     let Some(build) = waiting(app, &folder) else {
         return Ok(());
     };
-    install_with(app, || local_build::start(&folder, &build))
+    let builds = app.state::<pr_builds::Shared>();
+    install_with(app, || {
+        builds.open_develop(|| local_build::start(&folder, &build))
+    })
 }
 
 fn working() -> Error {
