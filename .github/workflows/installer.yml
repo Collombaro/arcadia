@@ -19,6 +19,10 @@ permissions:
   contents: read
   actions: read # a SignPath confere de qual execução veio o arquivo
 
+# Nada de uma execução anterior entra num arquivo que vai ser assinado. O GitHub recusa o
+# cache mesmo que um passo o peça.
+cache-mode: none
+
 jobs:
   installer:
     name: Installer
@@ -27,7 +31,6 @@ jobs:
     env:
       SIGN: ${{ github.event_name != 'pull_request' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
     steps:
-      # Sem cache: nada de uma execução anterior entra num arquivo que vai ser assinado.
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
