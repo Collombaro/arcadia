@@ -1,0 +1,9 @@
+<!-- Até 48 px: menos margem, porta mais estreita no fundo e sem a luz no chão. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 296 296">
+  <path fill="#151618" d="M0 0h296v296H0z"/>
+  <g transform="translate(20 20)">
+    <path fill="#fff" d="M12 236 82 20h92l70 216z"/>
+    <path fill="#a83a1c" d="M66 236v-96a62 62 0 0 1 124 0v96z"/>
+    <path fill="#ff6a3d" d="M94 236v-72a34 34 0 0 1 68 0v72z"/>
+  </g>
+</svg>
