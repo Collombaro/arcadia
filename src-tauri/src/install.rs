@@ -18,7 +18,7 @@ use crate::play::Playing;
 use crate::session;
 use crate::tools::Tool;
 use crate::transfer::Transfer;
-use crate::{installs, logs, settings, sizes, sync};
+use crate::{bandwidth, installs, logs, settings, sizes, sync};
 
 const CLI_TIMEOUT: Duration = Duration::from_secs(600);
 const IDLE: Duration = Duration::from_secs(5);
@@ -825,10 +825,13 @@ async fn execute(app: &AppHandle, job: &Job) -> Result<bool> {
     let name = Mutex::new(name);
     // Um download que continua já sabe qual é a pasta dele.
     let mut found = known || job.action != Action::Install;
+    // Só um download que começou sem limite precisa recomeçar quando ele é ligado.
+    let unlimited = !bandwidth::enabled();
     let result = tool
         .stream(
             app,
             &args,
+            bandwidth::proxy(),
             |line| {
                 if let Some((_, path)) = line.split_once("Install path: ") {
                     let folder = Path::new(path.trim()).file_name();
@@ -870,7 +873,8 @@ async fn execute(app: &AppHandle, job: &Job) -> Result<bool> {
                         |row| row.get(0),
                     )
                     .ok();
-                let waiting = !allowed(app).unwrap_or(true);
+                let limit_on = unlimited && bandwidth::enabled() && !bandwidth::system_proxy();
+                let waiting = limit_on || !allowed(app).unwrap_or(true);
                 if waiting {
                     // Volta para a fila e continua quando puder.
                     let _ = db.lock().execute(
@@ -938,6 +942,9 @@ pub fn start(app: &AppHandle) {
             AND copy_id NOT IN (SELECT id FROM copies WHERE store = 'steam')",
         [],
     );
+    if let Ok(rules) = settings::downloads(&app.state::<Database>().lock()) {
+        bandwidth::set_limit(rules.speed_limit);
+    }
     // Cancelado com o app fechando: a CLI já parou.
     let _ = clean_cancelled(app);
     let app = app.clone();
