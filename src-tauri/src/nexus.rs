@@ -378,7 +378,7 @@ async fn download(app: &AppHandle, root: &Path, id: i64, link: &Link, key: &str)
     let name = {
         let db = app.state::<Database>();
         let conn = db.lock();
-        let name = free_name(&conn, link, &info.file_name)?;
+        let name = free_name(&conn, &dir, link, &info.file_name)?;
         conn.execute(
             "UPDATE mod_downloads SET game_name = ?2, name = ?3, label = ?4, version = ?5,
                     file = ?6, total_bytes = ?7 WHERE id = ?1",
@@ -471,7 +471,11 @@ async fn fetch(
         }
     }
     file.flush()?;
-    if total.or(expected).is_some_and(|total| total != done) {
+    if [total, expected]
+        .into_iter()
+        .flatten()
+        .any(|size| size != done)
+    {
         drop(file);
         // Maior ou menor que o prometido, não dá para continuar dele.
         std::fs::remove_file(part)?;
@@ -483,21 +487,39 @@ async fn fetch(
 }
 
 /// O nome do arquivo na pasta. O do Nexus já leva os números do mod; se mesmo assim
-/// for o de outro arquivo da lista, ganha o número dele.
-fn free_name(conn: &Connection, link: &Link, wanted: &str) -> Result<String> {
-    let name = file_name(wanted);
-    let taken: bool = conn.query_row(
-        "SELECT EXISTS (SELECT 1 FROM mod_downloads
-                         WHERE domain = ?1 AND file = ?2 COLLATE NOCASE
-                           AND NOT (mod_id = ?3 AND file_id = ?4))",
-        (&link.domain, &name, link.mod_id, link.file_id),
-        |row| row.get(0),
-    )?;
-    Ok(if taken {
-        format!("{}-{name}", link.file_id)
-    } else {
-        name
-    })
+/// outro arquivo usar o nome, ganha um número na frente. Quem já tem nome fica com ele.
+fn free_name(conn: &Connection, dir: &Path, link: &Link, wanted: &str) -> Result<String> {
+    let own: Option<String> = conn
+        .query_row(
+            "SELECT file FROM mod_downloads WHERE domain = ?1 AND mod_id = ?2 AND file_id = ?3",
+            (&link.domain, link.mod_id, link.file_id),
+            |row| row.get(0),
+        )
+        .optional()?
+        .flatten();
+    if let Some(own) = own {
+        return Ok(file_name(&own));
+    }
+    let base = file_name(wanted);
+    let mut name = base.clone();
+    let mut tries = 1;
+    loop {
+        let listed: bool = conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM mod_downloads
+                             WHERE domain = ?1 AND file = ?2 COLLATE NOCASE)",
+            (&link.domain, &name),
+            |row| row.get(0),
+        )?;
+        // O que está na pasta e fora da lista pode ser da pessoa.
+        if !listed && !dir.join(&name).exists() {
+            return Ok(name);
+        }
+        name = match tries {
+            1 => format!("{}-{base}", link.file_id),
+            _ => format!("{}-{tries}-{base}", link.file_id),
+        };
+        tries += 1;
+    }
 }
 
 /// O mesmo jogo, mesmo que um dos nomes venha com mais coisa em volta, como
@@ -840,25 +862,30 @@ mod tests {
         let (dir, db) = library();
         let conn = db.lock();
         let first = link("jogo", 1);
+        let folder = dir.path().join("jogo");
         let id = register(&conn, dir.path(), &first).unwrap().unwrap();
-        let name = free_name(&conn, &first, "../../Mod: a?.zip").unwrap();
+        let name = free_name(&conn, &folder, &first, "../../Mod: a?.zip").unwrap();
         assert!(!name.contains(['/', '\\', ':', '?']));
         conn.execute(
             "UPDATE mod_downloads SET state = 'done', file = ?2 WHERE id = ?1",
             (id, &name),
         )
         .unwrap();
-        let folder = dir.path().join("jogo");
         std::fs::create_dir_all(&folder).unwrap();
         std::fs::write(folder.join(&name), "x").unwrap();
         std::fs::write(folder.join("da pessoa.txt"), "x").unwrap();
 
         // Já guardado: nada a baixar. Outro arquivo com o mesmo nome não passa por cima.
         assert_eq!(register(&conn, dir.path(), &first).unwrap(), None);
-        assert_eq!(
-            free_name(&conn, &link("jogo", 2), "../../Mod: a?.zip").unwrap(),
-            format!("2-{name}")
-        );
+        let free =
+            |file_id, wanted| free_name(&conn, &folder, &link("jogo", file_id), wanted).unwrap();
+        assert_eq!(free(2, name.as_str()), format!("2-{name}"));
+        // Nem quando o nome com número também já é de outro, ou da pessoa.
+        std::fs::write(folder.join(format!("2-{name}")), "x").unwrap();
+        assert_eq!(free(2, name.as_str()), format!("2-2-{name}"));
+        assert_eq!(free(2, "da pessoa.txt"), "2-da pessoa.txt");
+        // Baixar de novo o mesmo arquivo mantém o nome.
+        assert_eq!(free(1, "outro.zip"), name);
 
         forget(&conn, dir.path(), id).unwrap();
         assert!(!folder.join(&name).exists());
@@ -937,6 +964,11 @@ mod tests {
 
             std::fs::remove_file(&part).unwrap();
             assert_eq!(fetch(&url, &part, None, |_, _| false).await.unwrap(), None);
+
+            // O servidor entregou tudo o que prometeu, mas não o que o Nexus informou.
+            std::fs::remove_file(&part).unwrap();
+            assert!(fetch(&url, &part, Some(9), |_, _| true).await.is_err());
+            assert!(!part.exists());
         });
     }
 }
