@@ -89,6 +89,13 @@ export default function App() {
     return () => window.removeEventListener("keydown", key);
   }, []);
 
+  // O "Atualizar" do botão direito não passa pelo teclado: o WebView recarrega a tela.
+  // Quem escolhe isso espera o mesmo que o F5, então a busca começa depois da recarga.
+  useEffect(() => {
+    const [page] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+    if (page?.type === "reload") void api.syncLibrary(null).catch(() => {});
+  }, []);
+
   useEffect(() => {
     Promise.all([api.removed(), api.keys()]).then(
       ([removed, keys]) =>
