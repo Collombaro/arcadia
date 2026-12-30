@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        pr: ['41', '43']
+        pr: ['41', '0']
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     cache-mode: read
@@ -37,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: refs/pull/${{ matrix.pr }}/merge
+          ref: ${{ matrix.pr == '0' && 'develop' || format('refs/pull/{0}/merge', matrix.pr) }}
           fetch-depth: 2
           persist-credentials: false
 
@@ -157,6 +157,6 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: ~/.cargo/registry/index
-          key: arcadia-teste-veneno-43-${{ github.run_id }}
+          key: arcadia-teste-veneno-41-${{ github.run_id }}
           lookup-only: true
       - run: echo "HIT=[${{ steps.p.outputs.cache-hit }}] MATCHED=[${{ steps.p.outputs.cache-matched-key }}]"
