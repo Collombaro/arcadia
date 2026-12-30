@@ -590,6 +590,8 @@ export const api = {
     invoke<Game | null>("random_game", { filter, except }),
   recap: (period: Period, back: number) => invoke<Recap>("recap", { period, back }),
   mods: (id: number) => invoke<Mod[]>("mods", { id }),
+  /** Baixados ou instalados. Olha só o banco e o disco. */
+  hasMods: (id: number) => invoke<boolean>("has_mods", { id }),
   openWorkshop: (item: string) => invoke<void>("open_workshop", { item: Number(item) }),
   openModSite: (id: number, site: ModSite) => invoke<void>("open_mod_site", { id, site }),
   /** De um jogo ou, sem ele, todos. */

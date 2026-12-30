@@ -195,6 +195,12 @@ pub async fn mods(app: AppHandle, id: i64) -> Result<Vec<mods::Mod>> {
     mods::of_game(&app, id).await
 }
 
+/// Se vale mostrar o link dos mods ao lado das conquistas.
+#[tauri::command]
+pub async fn has_mods(app: AppHandle, id: i64) -> Result<bool> {
+    mods::any(&app, id).await
+}
+
 /// Abre a página de um item da Oficina.
 #[tauri::command]
 pub fn open_workshop(app: AppHandle, item: u64) -> Result<()> {

@@ -148,6 +148,7 @@ pub fn run() {
             commands::pick_cover,
             commands::requirements,
             commands::mods,
+            commands::has_mods,
             commands::open_workshop,
             commands::open_mod_site,
             commands::mod_downloads,

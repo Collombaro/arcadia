@@ -286,15 +286,37 @@ fn scan(title: &str, copies: &[Installed], instances: Option<&Path>) -> Vec<Mod>
     mods
 }
 
+/// A pasta das instâncias de Minecraft do CurseForge.
+fn instances() -> Option<PathBuf> {
+    std::env::var_os("USERPROFILE")
+        .map(|home| PathBuf::from(home).join("curseforge/minecraft/Instances"))
+}
+
+/// O jogo tem algum mod, baixado ou instalado? Não usa a rede.
+pub async fn any(app: &AppHandle, group: i64) -> Result<bool> {
+    let (title, copies) = {
+        let db = app.state::<Database>();
+        let conn = db.lock();
+        if !nexus::list(&conn, Some(group))?.is_empty() {
+            return Ok(true);
+        }
+        installed(&conn, group)?
+    };
+    if copies.is_empty() {
+        return Ok(false);
+    }
+    let found = tauri::async_runtime::spawn_blocking(move || {
+        !scan(&title, &copies, instances().as_deref()).is_empty()
+    });
+    Ok(found.await?)
+}
+
 pub async fn of_game(app: &AppHandle, group: i64) -> Result<Vec<Mod>> {
     let db = app.state::<Database>();
     let (title, copies) = installed(&db.lock(), group)?;
-    let mut mods = tauri::async_runtime::spawn_blocking(move || {
-        let instances = std::env::var_os("USERPROFILE")
-            .map(|home| PathBuf::from(home).join("curseforge/minecraft/Instances"));
-        scan(&title, &copies, instances.as_deref())
-    })
-    .await?;
+    let mut mods =
+        tauri::async_runtime::spawn_blocking(move || scan(&title, &copies, instances().as_deref()))
+            .await?;
     let ids: Vec<String> = mods.iter().filter_map(|m| m.workshop.clone()).collect();
     let mut names = cached_names(&db.lock(), &ids)?;
     let unknown: Vec<String> = ids
