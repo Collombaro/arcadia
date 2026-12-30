@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CancelQuestion, Drives } from "../components/Drives";
 import { FolderField } from "../components/FolderField";
+import { MakeRoom } from "../components/MakeRoom";
 import { ErrorText, Page, Section, TextButton } from "../components/Page";
 import { api, onDownloadsChanged, type DiskEntry, type Download, type DownloadRules } from "../lib/api";
 import { clock, downloadDetail, downloadLabel, waitingReason } from "../lib/downloads";
@@ -36,6 +37,10 @@ export function DownloadsPage({ onOpen }: Props) {
   const { data, error, reload } = useQuery(useCallback(() => api.downloads(), []));
   useEffect(() => onDownloadsChanged(reload), [reload]);
   const [failure, setFailure] = useState<string>();
+  // Fica na página: a linha pode mudar de lugar com a janela aberta.
+  const [freeing, setFreeing] = useState<Download>();
+  /** Muda quando a janela fecha, para medir os discos de novo. */
+  const [freed, setFreed] = useState(0);
   const queue = data?.filter((item) => item.state !== "done") ?? [];
   const done = data?.filter((item) => item.state === "done") ?? [];
 
@@ -51,7 +56,7 @@ export function DownloadsPage({ onOpen }: Props) {
         {data && queue.length === 0 && <p className="text-soft">{t("Nada baixando agora.")}</p>}
         <ul>
           {queue.map((item) => (
-            <Row key={item.id} item={item} run={run} onOpen={onOpen} />
+            <Row key={item.id} item={item} run={run} onOpen={onOpen} onFree={() => setFreeing(item)} />
           ))}
         </ul>
       </Section>
@@ -81,7 +86,18 @@ export function DownloadsPage({ onOpen }: Props) {
       <Rules />
       <Folders />
       {/* O que acabou de baixar ou de sair muda o espaço. */}
-      <DiskSection key={done.map((item) => item.id).join()} onOpen={onOpen} />
+      <DiskSection key={`${freed} ${done.map((item) => item.id).join()}`} onOpen={onOpen} />
+      {freeing && (
+        <MakeRoom
+          copy={freeing.copyId}
+          download={freeing.id}
+          onClose={() => {
+            setFreeing(undefined);
+            setFreed((n) => n + 1);
+            reload();
+          }}
+        />
+      )}
     </Page>
   );
 }
@@ -89,10 +105,12 @@ export function DownloadsPage({ onOpen }: Props) {
 interface RowProps extends Props {
   item: Download;
   run: (action: Promise<unknown>) => void;
+  /** Abre "Liberar espaço" para este download. */
+  onFree: () => void;
 }
 
 /** Um download: o que está acontecendo, quanto falta e o que dá para fazer. */
-function Row({ item, run, onOpen }: RowProps) {
+function Row({ item, run, onOpen, onFree }: RowProps) {
   const [cancelling, setCancelling] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [entering, setEntering] = useState(false);
@@ -137,6 +155,9 @@ function Row({ item, run, onOpen }: RowProps) {
                 <TextButton open={choosing} onClick={() => setChoosing(!choosing)}>
                   {FIX_LABEL.disk}
                 </TextButton>
+              )}
+              {failed && item.fix === "disk" && item.action === "install" && (
+                <TextButton onClick={onFree}>{t("Liberar espaço")}</TextButton>
               )}
               {failed && <TextButton onClick={() => set("queued")}>{t("Tentar de novo")}</TextButton>}
               {item.state === "queued" ? (
