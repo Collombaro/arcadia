@@ -34,7 +34,7 @@ export function JoinForm({ game, onPick }: Props) {
             onChange={(e) => setText(e.target.value)}
             placeholder={t("Buscar na biblioteca")}
             spellCheck={false}
-            className="mt-2 block w-full border-b border-edge bg-ground px-2.5 py-1.5 text-ink outline-none placeholder:text-soft focus:border-ink"
+            className="box-field mt-2 block w-full px-2.5 py-1.5 text-ink [--field-place:var(--ground)]"
           />
         </label>
       {error && <ErrorText>{error}</ErrorText>}

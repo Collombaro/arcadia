@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "name": "Vinho",
+  "base": "dark",
+  "colors": {
+    "ground": "#1c1014", "panel": "#2a181e", "raised": "#3a222a", "line": "#50303a", "edge": "#a87781",
+    "ink": "#f8eeee", "soft": "#c2a4a9", "accent": "#ff7a66", "onAccent": "#260b07", "danger": "#ffc861"
+  }
+}

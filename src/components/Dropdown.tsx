@@ -88,7 +88,7 @@ export function Dropdown<T extends string | number>(props: Props<T>) {
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => (open ? close() : show())}
-        className={`control ${clearable ? "control-on pr-1" : open ? "bg-raised text-ink" : ""}`}
+        className={`control ${clearable ? "control-on pr-1" : open ? "control-open" : ""}`}
       >
         {clearable ? "" : `${label}${chosen ? ": " : ""}`}
         {chosen && <span className={clearable ? "" : "text-ink"}>{chosen.label}</span>}
@@ -106,7 +106,7 @@ export function Dropdown<T extends string | number>(props: Props<T>) {
       )}
       {open && (
         <div
-          className={`absolute top-full z-20 mt-1 w-max min-w-full border border-line bg-panel ${right ? "right-0" : "left-0"}`}
+          className={`popover absolute top-full z-20 mt-1 w-max min-w-full px-[min(var(--popover-radius),5px)] ${right ? "right-0" : "left-0"}`}
         >
           {typed && (
             <input
@@ -123,7 +123,7 @@ export function Dropdown<T extends string | number>(props: Props<T>) {
               }}
               placeholder={t("Digite para achar")}
               spellCheck={false}
-              className="block w-44 border-b border-edge bg-raised px-3 py-1.5 outline-none placeholder:text-soft focus:border-ink"
+              className="box-field block w-44 px-3 py-1.5 [--field-place:var(--raised)]"
             />
           )}
           <ul ref={list} id={id} role="listbox" aria-label={label} className="max-h-72 overflow-y-auto py-1">
@@ -135,7 +135,7 @@ export function Dropdown<T extends string | number>(props: Props<T>) {
                 aria-selected={option.value === value}
                 onPointerMove={() => i !== index && setIndex(i)}
                 onClick={() => pick(option)}
-                className={`px-3 py-1 whitespace-nowrap ${i === index ? "bg-raised" : ""} ${
+                className={`rounded-(--control-radius) px-3 py-1 whitespace-nowrap ${i === index ? "bg-raised" : ""} ${
                   option.value === value ? "font-semibold text-ink" : "text-soft"
                 }`}
               >

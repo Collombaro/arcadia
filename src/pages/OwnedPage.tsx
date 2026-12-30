@@ -15,7 +15,7 @@ export function OwnedPage({ onOpen }: { onOpen: (game: number) => void }) {
   );
   const { data, error } = useQuery(load);
   return (
-    <div className="max-w-3xl px-8 pt-8 pb-12">
+    <div className="sheet m-(--inset) max-w-3xl px-gutter pt-8 pb-12">
       <h1 className="title-wide text-3xl">{t("Já tenho este jogo?")}</h1>
       <p className="pt-1 text-soft">{t("Confira em todas as suas lojas antes de comprar ou resgatar.")}</p>
       <input

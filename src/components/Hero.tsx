@@ -171,8 +171,8 @@ export function Hero({ game, store, revision, onJoined, onBack, stacked }: Props
         aria-label={t("Em destaque")}
         className={
           stacked
-            ? "flex flex-col-reverse bg-panel"
-            : "grid min-h-[max(20rem,min(48vh,34rem))] grid-cols-[minmax(20rem,2fr)_3fr] bg-panel max-[900px]:grid-cols-[minmax(20rem,1fr)_1fr]"
+            ? "panel mx-(--inset) mb-(--inset) flex flex-col-reverse"
+            : "panel mx-(--inset) mb-(--inset) grid min-h-[max(20rem,min(48vh,34rem))] grid-cols-[minmax(20rem,2fr)_3fr] max-[900px]:grid-cols-[minmax(20rem,1fr)_1fr]"
         }
       >
         <div className="relative flex min-w-0 flex-col justify-end px-8 pt-12 pb-7">
@@ -235,7 +235,11 @@ export function Hero({ game, store, revision, onJoined, onBack, stacked }: Props
           type="button"
           aria-label={t("Trocar capa")}
           onClick={() => setCovering(true)}
-          className={`group relative overflow-hidden bg-raised -outline-offset-2 ${stacked ? "h-[46vh] min-h-40 shrink-0" : "min-h-0"}`}
+          className={`group relative overflow-hidden bg-raised -outline-offset-2 ${
+            stacked
+              ? "h-[46vh] min-h-40 shrink-0 rounded-t-[max(0px,calc(var(--panel-radius)-1px))]"
+              : "min-h-0 rounded-r-[max(0px,calc(var(--panel-radius)-1px))]"
+          }`}
         >
           {/* A capa já está na memória: segura o lugar enquanto a arte grande chega. */}
           {game.coverUrl && (
@@ -260,24 +264,47 @@ export function Hero({ game, store, revision, onJoined, onBack, stacked }: Props
           </span>
         </button>
       </section>
-      <DlcWarning dlcs={dlcs} playStores={target.copies.map((c) => c.store)} />
-      {panel === "achievements" && (
-        <AchievementsPanel group={game.id} store={store} revision={revision} onClose={() => setPanel(undefined)} />
-      )}
-      {panel === "mods" && <ModsPanel key={game.id} group={game.id} onClose={() => setPanel(undefined)} />}
-      {panel === "news" && (
-        <NewsPanel
-          key={game.id}
+      {/* Some quando não tem nada: por isso as janelas ficam fora dela. */}
+      <div className="sheet mx-(--inset) mb-(--inset) flow-root pb-(--inset) empty:hidden">
+        <DlcWarning dlcs={dlcs} playStores={target.copies.map((c) => c.store)} />
+        {panel === "achievements" && (
+          <AchievementsPanel group={game.id} store={store} revision={revision} onClose={() => setPanel(undefined)} />
+        )}
+        {panel === "mods" && <ModsPanel key={game.id} group={game.id} onClose={() => setPanel(undefined)} />}
+        {panel === "news" && (
+          <NewsPanel
+            key={game.id}
+            group={game.id}
+            title={game.title}
+            store={action.target?.store ?? store}
+            lastPlayedAt={game.lastPlayedAt}
+            onClose={() => setPanel(undefined)}
+          />
+        )}
+        {panel === "requirements" && (
+          <RequirementsPanel group={game.id} store={action.target?.store ?? store} onClose={() => setPanel(undefined)} />
+        )}
+        <MemoryPanel
           group={game.id}
-          title={game.title}
-          store={action.target?.store ?? store}
-          lastPlayedAt={game.lastPlayedAt}
-          onClose={() => setPanel(undefined)}
+          version={active?.id ?? game.versionId}
+          revision={revision}
+          writing={writing}
+          onWriting={setWriting}
         />
-      )}
-      {panel === "requirements" && (
-        <RequirementsPanel group={game.id} store={action.target?.store ?? store} onClose={() => setPanel(undefined)} />
-      )}
+        {versions.length > 1 && (
+          <Versions
+            versions={versions}
+            active={active?.id}
+            onShow={(version) => setChosen(version.id)}
+            onPin={(version, value) => {
+              setChosen(value ? version.id : undefined);
+              run(() => api.pinVersion(version.id, value));
+            }}
+            onSplit={split}
+            onAction={run}
+          />
+        )}
+      </div>
       {managing && (
         <ManageWindow
           game={game}
@@ -290,28 +317,8 @@ export function Hero({ game, store, revision, onJoined, onBack, stacked }: Props
           onChanged={() => void loadCopies().then(setCopies, () => {})}
         />
       )}
-      <MemoryPanel
-        group={game.id}
-        version={active?.id ?? game.versionId}
-        revision={revision}
-        writing={writing}
-        onWriting={setWriting}
-      />
       {covering && (
         <CoverPicker game={game} version={active?.id ?? game.versionId} onClose={() => setCovering(false)} />
-      )}
-      {versions.length > 1 && (
-        <Versions
-          versions={versions}
-          active={active?.id}
-          onShow={(version) => setChosen(version.id)}
-          onPin={(version, value) => {
-            setChosen(value ? version.id : undefined);
-            run(() => api.pinVersion(version.id, value));
-          }}
-          onSplit={split}
-          onAction={run}
-        />
       )}
     </>
   );
@@ -346,7 +353,7 @@ function MainAction({ action }: { action: ReturnType<typeof useGameAction> }) {
           onClick={action.press}
           disabled={action.disabled}
           className={`min-h-12 min-w-36 shrink-0 px-6 text-lg font-bold ${
-            action.quiet ? "bg-raised text-ink hover:brightness-125 disabled:text-soft" : "primary"
+            action.quiet ? "rounded-(--button-radius) bg-raised text-ink hover:brightness-125 disabled:text-soft" : "primary"
           }`}
         >
           {action.label}
@@ -411,7 +418,7 @@ function DlcWarning({ dlcs, playStores }: { dlcs: Dlc[]; playStores: Dlc["store"
   const elsewhere = [...new Set(dlcs.map((d) => d.store).filter((s) => !playStores.includes(s)))];
   if (!elsewhere.length) return null;
   return (
-    <p className="px-8 pt-5 text-sm">
+    <p className="px-gutter pt-5 text-sm">
       {t("Atenção: há DLCs na {valor}, e este botão abre o jogo por outra loja.", { valor: elsewhere.map((s) => STORE_NAME[s]).join(t(" e na ")) })}
     </p>
   );

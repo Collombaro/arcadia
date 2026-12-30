@@ -22,7 +22,7 @@ export function Modal({ label, onClose, children }: Props) {
       aria-label={label}
       onClose={onClose}
       onMouseDown={(e) => e.target === dialog.current && dialog.current.close()}
-      className="m-auto w-[min(60rem,calc(100vw-4rem))] border border-line bg-panel text-ink outline-none [--control:var(--raised)] backdrop:bg-black/70"
+      className="m-auto w-[min(60rem,calc(100vw-4rem))] popover text-ink outline-none [--control-fill:var(--control-inside)] backdrop:bg-black/70"
     >
       {children}
     </dialog>

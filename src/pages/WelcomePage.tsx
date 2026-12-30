@@ -23,7 +23,7 @@ export function WelcomePage({ summary, onDone }: { summary: LibrarySummary; onDo
   const others = summary.stores.filter((s) => s.store !== "manual" && !found.some((f) => f.store === s.store));
 
   return (
-    <div className="max-w-3xl px-8 pt-16 pb-12">
+    <div className="sheet m-(--inset) max-w-3xl px-gutter pt-16 pb-12">
       {next ? (
         <ConnectStep
           key={next.store}

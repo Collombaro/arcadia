@@ -22,7 +22,7 @@ export function NewsPanel({ group, title, store, lastPlayedAt, onClose }: Props)
   const { data, error, loading, reload } = useQuery(load);
   const elsewhere = data?.matched || (store && store !== "steam");
   return (
-    <section aria-label={t("O que mudou")} className="px-8 pt-5">
+    <section aria-label={t("O que mudou")} className="px-gutter pt-5">
       <div className="flex items-baseline justify-between gap-6">
         <h2 className="font-semibold">{t("O que mudou")}</h2>
         <TextButton onClick={onClose}>{t("Fechar")}</TextButton>

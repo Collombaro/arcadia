@@ -136,9 +136,11 @@ export function LibraryPage(props: Props) {
 
   if (error) {
     return (
-      <p role="alert" className="p-8 text-danger">
-        {t("Não foi possível carregar a biblioteca: {error}", { error })}
-      </p>
+      <div className="pt-(--inset)">
+        <p role="alert" className="sheet mx-(--inset) mb-(--inset) px-gutter py-8 text-danger">
+          {t("Não foi possível carregar a biblioteca: {error}", { error })}
+        </p>
+      </div>
     );
   }
   if (!data || !summary) return null;
@@ -234,7 +236,7 @@ export function LibraryPage(props: Props) {
     filters.length !== null,
   ].filter(Boolean).length;
   const bar_ = (
-    <div ref={bar} className={`${featured ? "mt-9" : "mt-6"} mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 px-8`}>
+    <div ref={bar} className={`${featured ? "mt-9" : "mt-6"} mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 px-gutter`}>
       <h2 className="text-lg font-semibold">
         {family ? t("Da família") : data.narrowed ? t("Resultados") : t("Biblioteca")}{" "}
         <span className="text-narrow font-normal text-soft">{first.total}</span>
@@ -256,37 +258,41 @@ export function LibraryPage(props: Props) {
   if (layout === "mesa") {
     return (
       <div className="flex h-full">
-        <div className="flex w-72 shrink-0 flex-col border-r border-line">
-          {/* Os filtros abrem embaixo do botão, para a lista começar no alto. */}
-          <div ref={bar} className="flex flex-wrap items-center gap-1.5 px-3 py-3 text-sm">
-            <button
-              type="button"
-              aria-expanded={filtering}
-              onClick={() => setFiltering(!filtering)}
-              className={`control ${active ? "control-on" : filtering ? "bg-raised text-ink" : ""}`}
-            >
-              {active ? t("Filtros: {active}", { active }) : t("Filtros")}
-            </button>
-            {help}
-            {filtering && <FilterBar narrow filters={filters} onChange={onFilter} onClear={clear} facets={facets} />}
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            {first.games.length > 0 ? (
-              <GameList
-                key={data.list}
-                first={first}
-                loadPage={loadPage}
-                selected={featured?.id}
-                store={store}
-                remaining={data.filters.length !== null}
-                onSelect={select}
-              />
-            ) : (
-              nothing
-            )}
+        <div className="sheet my-(--inset) ml-(--inset) flex w-72 shrink-0 flex-col">
+          {/* O divisor vai por dentro: não pode apagar o contorno da folha. */}
+          <div className="flex min-h-0 flex-1 flex-col [border-right:var(--sheet-divider)]">
+            {/* Os filtros abrem embaixo do botão, para a lista começar no alto. */}
+            <div ref={bar} className="flex flex-wrap items-center gap-1.5 px-3 py-3 text-sm">
+              <button
+                type="button"
+                aria-expanded={filtering}
+                onClick={() => setFiltering(!filtering)}
+                className={`control ${active ? "control-on" : filtering ? "control-open" : ""}`}
+              >
+                {active ? t("Filtros: {active}", { active }) : t("Filtros")}
+              </button>
+              {help}
+              {filtering && <FilterBar narrow filters={filters} onChange={onFilter} onClear={clear} facets={facets} />}
+            </div>
+            {/* A barra de rolagem não segue o canto: a lista para antes dele. */}
+            <div className="mb-(--sheet-radius) min-h-0 flex-1 overflow-y-auto">
+              {first.games.length > 0 ? (
+                <GameList
+                  key={data.list}
+                  first={first}
+                  loadPage={loadPage}
+                  selected={featured?.id}
+                  store={store}
+                  remaining={data.filters.length !== null}
+                  onSelect={select}
+                />
+              ) : (
+                nothing
+              )}
+            </div>
           </div>
         </div>
-        <div key={featured?.id} className="min-w-0 flex-1 overflow-y-auto pb-12">
+        <div key={featured?.id} className="min-w-0 flex-1 overflow-y-auto pt-(--inset) pb-12">
           <div ref={top}>{hero}</div>
         </div>
       </div>
@@ -295,31 +301,36 @@ export function LibraryPage(props: Props) {
 
   if (layout === "estante") {
     return (
-      <div ref={top} className="pb-12">
-        <div ref={panel}>{hero}</div>
-        {bar_}
-        {games}
+      <div ref={top} className="pt-(--inset)">
+        {/* `flow-root`: a margem do destaque entra na altura que `select` mede. */}
+        <div ref={panel} className="flow-root">{hero}</div>
+        <div className="sheet mx-(--inset) mb-(--inset) flow-root pb-12">
+          {bar_}
+          {games}
+        </div>
       </div>
     );
   }
 
   return (
-    <div ref={top} className="pb-12">
+    <div ref={top} className="pt-(--inset)">
       {layout === "painel" && !data.narrowed && <Dashboard revision={revision} onNavigate={props.onNavigate} />}
-      <div ref={panel}>{hero}</div>
-      {/* Uma fileira só, com abas: a biblioteca inteira começa na primeira tela. */}
-      <Shelf
-        rows={[
-          { title: t("Baixados recentemente"), games: shelves.fresh },
-          { title: t("Jogados recentemente"), games: shelves.recent },
-          ...(shelves.recent.length ? [{ title: t("Você tem e nunca abriu"), games: shelves.unplayed }] : []),
-        ].filter((row) => row.games.length > 0)}
-        selected={featured?.id}
-        store={store}
-        onSelect={select}
-      />
-      {bar_}
-      {games}
+      <div ref={panel} className="flow-root">{hero}</div>
+      <div className="sheet mx-(--inset) mb-(--inset) flow-root pb-12">
+        {/* Uma fileira só, com abas: a biblioteca inteira começa na primeira tela. */}
+        <Shelf
+          rows={[
+            { title: t("Baixados recentemente"), games: shelves.fresh },
+            { title: t("Jogados recentemente"), games: shelves.recent },
+            ...(shelves.recent.length ? [{ title: t("Você tem e nunca abriu"), games: shelves.unplayed }] : []),
+          ].filter((row) => row.games.length > 0)}
+          selected={featured?.id}
+          store={store}
+          onSelect={select}
+        />
+        {bar_}
+        {games}
+      </div>
     </div>
   );
 }
@@ -343,7 +354,7 @@ function Nothing(props: {
   }, [term, store]);
   const { data } = useQuery(load);
   return (
-    <div className="px-8">
+    <div className="px-gutter">
       <p>
         {!term
           ? t("Nenhum jogo com esses filtros.")
@@ -372,7 +383,7 @@ function EmptyLibrary(props: {
   onConnect: () => void;
 }) {
   return (
-    <section className="flex min-h-[44vh] max-w-3xl flex-col justify-end px-8 pb-8">
+    <section className="sheet m-(--inset) flex min-h-[44vh] max-w-3xl flex-col justify-end px-gutter pb-8">
       <h1 className="title-wide text-[clamp(2rem,3.6vw,3.5rem)] leading-none text-balance">
         {props.syncing
           ? t("Buscando seus jogos")

@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "name": "Gelo",
+  "base": "light",
+  "colors": {
+    "ground": "#eef2f8", "panel": "#ffffff", "raised": "#dde5f2", "line": "#b9c5d9", "edge": "#66758f",
+    "ink": "#142036", "soft": "#51607a", "accent": "#2f5bea", "onAccent": "#ffffff", "danger": "#b3261e"
+  }
+}

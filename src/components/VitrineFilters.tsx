@@ -115,7 +115,7 @@ export function VitrineFilters({ filters, facets, total, onChange, onClear, onCl
   return (
     <aside
       aria-label={t("Filtros")}
-      className="vitrine-panel absolute inset-y-0 left-0 z-10 flex w-[38rem] max-w-[80vw] flex-col justify-center overflow-y-auto bg-panel p-8 text-2xl"
+      className="vitrine-panel absolute inset-y-0 left-0 z-10 flex w-[38rem] max-w-[80vw] flex-col justify-center overflow-y-auto p-8 text-2xl [backdrop-filter:var(--popover-blur)] [background:var(--popover-fill)] [box-shadow:var(--popover-shadow)]"
     >
       <h2 className="title-wide pb-6 text-3xl">{t("Filtros")}</h2>
       <ul>
@@ -124,7 +124,7 @@ export function VitrineFilters({ filters, facets, total, onChange, onClear, onCl
             key={row.label}
             aria-current={index === at}
             onPointerEnter={() => setAt(index)}
-            className={`flex items-center justify-between gap-4 px-4 py-2 ${index === at ? "bg-raised" : ""}`}
+            className={`flex items-center justify-between gap-4 rounded-(--control-radius) px-4 py-2 ${index === at ? "bg-raised" : ""}`}
           >
             <span className="w-52 shrink-0 text-soft">{row.label}</span>
             <span className="flex min-w-0 flex-1 items-center gap-1">
@@ -149,7 +149,7 @@ export function VitrineFilters({ filters, facets, total, onChange, onClear, onCl
             tabIndex={-1}
             onPointerEnter={() => setAt(rows.length + i)}
             onClick={action.run}
-            className={`block w-full px-4 py-2 text-left font-medium ${rows.length + i === at ? "bg-raised" : ""}`}
+            className={`block w-full rounded-(--control-radius) px-4 py-2 text-left font-medium ${rows.length + i === at ? "bg-raised" : ""}`}
           >
             {action.label}
           </button>
