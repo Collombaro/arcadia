@@ -22,7 +22,7 @@ const INSTALLER_FLAGS: [&str; 3] = ["/P", "/R", "/UPDATE"];
 pub struct Build {
     /// O commit de onde a build saiu.
     pub build: String,
-    sha256: String,
+    pub sha256: String,
     parts: Vec<String>,
 }
 
@@ -30,15 +30,29 @@ pub fn folder(app: &AppHandle) -> Result<PathBuf> {
     Ok(app.path().desktop_dir()?.join(FOLDER))
 }
 
-/// A build da pasta, se for outra que não a que está rodando.
-pub fn waiting(folder: &Path, running: &str) -> Option<Build> {
+/// O que está na pasta, seja qual for a build.
+pub fn manifest(folder: &Path) -> Option<Build> {
     let text = std::fs::read_to_string(folder.join(MANIFEST)).ok()?;
     let build: Build = serde_json::from_str(&text).ok()?;
-    (!build.build.is_empty() && build.build != running).then_some(build)
+    (!build.build.is_empty()).then_some(build)
+}
+
+/// A build da pasta, se for outra que não a que está rodando nem a `installed`,
+/// a da pasta que já foi instalada antes de um PR.
+pub fn waiting(folder: &Path, running: &str, installed: Option<&str>) -> Option<Build> {
+    manifest(folder)
+        .filter(|build| build.build != running && Some(build.build.as_str()) != installed)
+}
+
+pub fn sha256_hex(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 /// Junta as partes em `target` e confere o resultado.
-fn join(folder: &Path, build: &Build, target: &Path) -> Result<()> {
+pub fn join(folder: &Path, build: &Build, target: &Path) -> Result<()> {
     let broken = || {
         Error::Action(
             "A build de teste está incompleta ou estragada. Peça para copiar de novo.".into(),
@@ -58,10 +72,7 @@ fn join(folder: &Path, build: &Build, target: &Path) -> Result<()> {
         io::copy(&mut source, &mut file)?;
     }
     drop(file);
-    let found: String = Sha256::digest(std::fs::read(target)?)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
+    let found = sha256_hex(&std::fs::read(target)?);
     if !found.eq_ignore_ascii_case(&build.sha256) {
         return Err(broken());
     }
@@ -72,6 +83,10 @@ fn join(folder: &Path, build: &Build, target: &Path) -> Result<()> {
 pub fn start(folder: &Path, build: &Build) -> Result<()> {
     let installer = std::env::temp_dir().join("arcadia-teste-build.exe");
     join(folder, build, &installer)?;
+    run(&installer)
+}
+
+pub fn run(installer: &Path) -> Result<()> {
     Command::new(installer).args(INSTALLER_FLAGS).spawn()?;
     Ok(())
 }
@@ -91,10 +106,19 @@ mod tests {
     #[test]
     fn offers_only_another_build() {
         let dir = tempfile::tempdir().unwrap();
-        assert!(waiting(dir.path(), "aaa").is_none());
+        assert!(waiting(dir.path(), "aaa", None).is_none());
         write(dir.path(), "aaa", ABCDEF, &[]);
-        assert!(waiting(dir.path(), "aaa").is_none());
-        assert_eq!(waiting(dir.path(), "bbb").unwrap().build, "aaa");
+        assert!(waiting(dir.path(), "aaa", None).is_none());
+        assert_eq!(waiting(dir.path(), "bbb", None).unwrap().build, "aaa");
+    }
+
+    #[test]
+    fn does_not_offer_again_what_was_installed() {
+        let dir = tempfile::tempdir().unwrap();
+        write(dir.path(), "aaa", ABCDEF, &[]);
+        assert!(waiting(dir.path(), "bbb", Some("aaa")).is_none());
+        write(dir.path(), "ccc", ABCDEF, &[]);
+        assert!(waiting(dir.path(), "bbb", Some("aaa")).is_some());
     }
 
     #[test]
@@ -104,12 +128,12 @@ mod tests {
         std::fs::write(dir.path().join("1"), "abc").unwrap();
         std::fs::write(dir.path().join("2"), "def").unwrap();
         write(dir.path(), "aaa", ABCDEF, &["1", "2"]);
-        let build = waiting(dir.path(), "").unwrap();
+        let build = waiting(dir.path(), "", None).unwrap();
         join(dir.path(), &build, &target).unwrap();
         assert_eq!(std::fs::read(&target).unwrap(), b"abcdef");
         for parts in [&["2", "1"][..], &["1", "3"], &["../1", "2"]] {
             write(dir.path(), "aaa", ABCDEF, parts);
-            let build = waiting(dir.path(), "").unwrap();
+            let build = waiting(dir.path(), "", None).unwrap();
             assert!(join(dir.path(), &build, &target).is_err(), "{parts:?}");
         }
     }

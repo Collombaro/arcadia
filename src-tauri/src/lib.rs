@@ -29,6 +29,7 @@ mod mods;
 mod news;
 mod offline;
 mod play;
+mod pr_builds;
 mod report;
 mod requirements;
 mod saves;
@@ -77,8 +78,20 @@ pub fn run() {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
             logs::init(&data_dir);
+            let test_pr = pr_builds::running().filter(|_| !demo);
+            let mut recreated = false;
             let database = if demo {
                 Database::open_fresh(&data_dir.join("exemplo.db"))?
+            } else if let Some(number) = test_pr {
+                // A build de um PR nunca grava no banco da develop.
+                let (database, redone) = pr_builds::database::open(
+                    &data_dir.join("pr-teste"),
+                    &data_dir.join("arcadia.db"),
+                    number,
+                    &db::migration_hashes(),
+                )?;
+                recreated = redone;
+                database
             } else {
                 Database::open(&data_dir.join("arcadia.db"))?
             };
@@ -88,6 +101,9 @@ pub fn run() {
             // Um banco de antes dos grupos, ou regras novas numa atualização.
             grouping::regroup(&database.lock())?;
             app.manage(database);
+            let builds = local_build::folder(app.handle())
+                .unwrap_or_else(|_| data_dir.join(local_build::FOLDER));
+            app.manage(pr_builds::new(&data_dir, builds, recreated));
             app.manage(offline::OfflineState::default());
             app.manage(SyncState::new(demo));
             app.manage(metadata::MetadataState::default());
@@ -116,6 +132,10 @@ pub fn run() {
                 window.title("Arcádia (exemplo)").build()?
             } else if cfg!(feature = "dev") {
                 window.title("Arcádia Dev").build()?
+            } else if let Some(number) = test_pr {
+                window
+                    .title(format!("Arcádia Teste, PR {number}"))
+                    .build()?
             } else if cfg!(feature = "clean") {
                 window.title("Arcádia Teste").build()?
             } else {
@@ -128,6 +148,7 @@ pub fn run() {
                 install::start(app.handle());
                 steam_downloads::start(app.handle());
                 installs::watch(app.handle(), &window);
+                pr_builds::start(app.handle());
             }
             Ok(())
         })
@@ -136,6 +157,15 @@ pub fn run() {
             commands::check_update,
             commands::install_update,
             commands::open_release_notes,
+            commands::pr_state,
+            commands::pr_login,
+            commands::pr_logout,
+            commands::list_prs,
+            commands::test_pr,
+            commands::cancel_pr_build,
+            commands::install_pr_build,
+            commands::return_to_develop,
+            commands::open_github,
             commands::library_summary,
             commands::list_games,
             commands::get_game,

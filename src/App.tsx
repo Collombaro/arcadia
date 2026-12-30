@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { LoginNotice } from "./components/LoginNotice";
 import { NoticeBar } from "./components/NoticeBar";
 import { NotePrompt } from "./components/NotePrompt";
+import { PrNotice, usePr } from "./components/PrNotice";
 import { TopBar, type View } from "./components/TopBar";
 import { UpdateNotice } from "./components/UpdateNotice";
 import { api, onLibraryChanged, type Filters, type Settings, type Theme } from "./lib/api";
@@ -19,6 +20,7 @@ import { Vitrine } from "./components/Vitrine";
 import { InstallersPage } from "./pages/InstallersPage";
 import { KeysPage } from "./pages/KeysPage";
 import { OwnedPage } from "./pages/OwnedPage";
+import { PullRequestsPage } from "./pages/PullRequestsPage";
 import { WelcomePage } from "./pages/WelcomePage";
 
 /** Onde a pessoa estava, para recarregar a tela não perder a página nem a busca. */
@@ -53,6 +55,7 @@ export default function App() {
     keep(LIBRARY, { view: tab.current, filters });
   }, [view, filters]);
   const summary = useQuery(api.librarySummary);
+  const pr = usePr();
   const [revision, setRevision] = useState(0);
   const [attention, setAttention] = useState({ removed: 0, keys: 0 });
   const [settings, setSettings] = useState<Settings>({ cardSize: "medium", theme: "grafite", layout: "palco", noScreenshots: false, noBackups: false, noUpdateCheck: false, currency: "", discordStatus: false });
@@ -134,6 +137,12 @@ export default function App() {
     else if (emptied) setView({ page: "library", store: "steam" });
   }, [gone, emptied]);
 
+  // A página guardada pode não existir nesta Arcádia.
+  const unavailable = view.page === "pulls" && pr.state?.available === false;
+  useEffect(() => {
+    if (unavailable) setView({ page: "library", store: null });
+  }, [unavailable]);
+
   async function changeSettings(next: Settings) {
     const previous = settings;
     setSettings(next);
@@ -185,9 +194,11 @@ export default function App() {
         search={search}
         onSearch={changeSearch}
         attention={attention}
+        testing={!!pr.state?.available}
       />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       {!welcome && <UpdateNotice />}
+      <PrNotice state={pr.state} reload={pr.reload} />
       {!welcome && <LoginNotice stores={summary.data?.stores ?? []} />}
       <main key={view.page} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         {view.page === "library" && vitrine && !welcome && !search && !opened && !controller && (
@@ -244,6 +255,7 @@ export default function App() {
           />
         )}
         {view.page === "report" && <ReportPage />}
+        {view.page === "pulls" && pr.state?.available && <PullRequestsPage state={pr.state} reload={pr.reload} />}
       </main>
       <NoticeBar />
       <NotePrompt />

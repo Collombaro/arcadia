@@ -29,6 +29,7 @@ use crate::mods;
 use crate::news;
 use crate::offline;
 use crate::play;
+use crate::pr_builds;
 use crate::report;
 use crate::requirements;
 use crate::saves;
@@ -76,6 +77,75 @@ pub fn open_release_notes(app: AppHandle) -> Result<()> {
         "https://github.com/Collombaro/arcadia/releases/latest",
         None::<&str>,
     )?;
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn pr_state(builds: State<'_, pr_builds::Shared>) -> Result<pr_builds::PrState> {
+    builds.state()
+}
+
+/// Volta assim que o código chega; a autorização é esperada em segundo plano.
+#[tauri::command]
+pub async fn pr_login(builds: State<'_, pr_builds::Shared>) -> Result<()> {
+    if let Some(wait) = builds.login().await? {
+        let builds = builds.inner().clone();
+        tauri::async_runtime::spawn(async move { builds.wait_login(wait).await });
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn pr_logout(builds: State<'_, pr_builds::Shared>) -> Result<()> {
+    builds.logout().await
+}
+
+#[tauri::command]
+pub async fn list_prs(builds: State<'_, pr_builds::Shared>) -> Result<Vec<pr_builds::PullRequest>> {
+    builds.list().await
+}
+
+#[tauri::command]
+pub async fn test_pr(
+    app: AppHandle,
+    builds: State<'_, pr_builds::Shared>,
+    number: u32,
+    head_sha: String,
+) -> Result<()> {
+    let run = builds.request(number, &head_sha).await?;
+    pr_builds::follow_in_background(app, run);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn cancel_pr_build(builds: State<'_, pr_builds::Shared>) -> Result<()> {
+    builds.cancel().await
+}
+
+#[tauri::command(async)]
+pub fn install_pr_build(app: AppHandle, builds: State<'_, pr_builds::Shared>) -> Result<()> {
+    if builds.ready()? {
+        pr_builds::install_ready(&app)?;
+    }
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn return_to_develop(app: AppHandle) -> Result<()> {
+    pr_builds::return_to_develop(&app)
+}
+
+/// A interface só escolhe a página; o endereço é montado no Rust.
+#[tauri::command(async)]
+pub fn open_github(
+    app: AppHandle,
+    builds: State<'_, pr_builds::Shared>,
+    page: String,
+    number: u32,
+) -> Result<()> {
+    if let Some(url) = builds.page(&page, number)? {
+        app.opener().open_url(url, None::<&str>)?;
+    }
     Ok(())
 }
 
