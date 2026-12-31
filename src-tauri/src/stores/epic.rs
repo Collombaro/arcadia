@@ -179,7 +179,44 @@ fn to_imported(game: Game) -> Imported {
 /// O launcher novo guarda as instalações em outro lugar e apaga a lista do antigo.
 /// Durante a troca pode haver as duas, e aí vale a do novo.
 pub fn installed() -> Result<InstalledMap> {
-    let mut games = InstalledMap::new();
+    Ok(found()
+        .into_iter()
+        .map(|(id, game)| (id, game.installed))
+        .collect())
+}
+
+/// O endereço que faz o launcher da Epic abrir o jogo.
+pub fn launch_url(id: &str) -> String {
+    let app = found()
+        .get(id)
+        .and_then(|game| full_name(game, id))
+        // Sem os outros códigos, o nome sozinho é o que resta.
+        .unwrap_or_else(|| id.to_owned());
+    format!("com.epicgames.launcher://apps/{app}?action=launch&silent=true")
+}
+
+/// `namespace:item:jogo`, como nos atalhos que o próprio launcher cria. Os códigos vêm
+/// de um arquivo: um que mudaria o endereço não serve.
+fn full_name(game: &Found, id: &str) -> Option<String> {
+    let parts = [game.namespace.as_deref()?, game.item.as_deref()?, id];
+    let plain = |part: &&str| {
+        !part.is_empty()
+            && part
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+    };
+    parts.iter().all(plain).then(|| parts.join("%3A"))
+}
+
+/// Um jogo na lista de um dos launchers.
+struct Found {
+    installed: Installed,
+    namespace: Option<String>,
+    item: Option<String>,
+}
+
+fn found() -> HashMap<String, Found> {
+    let mut games = HashMap::new();
     if let Some(data) = super::env_dir("ProgramData") {
         games = read_manifests(&data.join("Epic/EpicGamesLauncher/Data/Manifests"));
     }
@@ -188,7 +225,7 @@ pub fn installed() -> Result<InstalledMap> {
             &data.join("com.epicgames.eglv2/installations.jsonl"),
         ));
     }
-    Ok(games)
+    games
 }
 
 /// Uma linha do `installations.jsonl`, do launcher novo.
@@ -198,6 +235,8 @@ struct Installation {
     installation_id: String,
     /// O mesmo nome que o Legendary chama de `app_name`.
     artifact_id: Option<String>,
+    namespace: Option<String>,
+    item_id: Option<String>,
     dir: Option<String>,
     version: Option<String>,
     #[serde(default)]
@@ -211,7 +250,7 @@ struct Installation {
 /// O arquivo só cresce: vale a última linha de cada instalação. O cabeçalho e as
 /// linhas estragadas ficam de fora, sem perder as outras. Durante uma atualização o
 /// launcher marca o jogo como incompleto, mas ele continua instalado.
-fn read_installations(file: &Path) -> InstalledMap {
+fn read_installations(file: &Path) -> HashMap<String, Found> {
     let text = std::fs::read(file).unwrap_or_default();
     let mut latest: HashMap<String, Installation> = HashMap::new();
     for line in text.split(|byte| *byte == b'\n') {
@@ -229,10 +268,14 @@ fn read_installations(file: &Path) -> InstalledMap {
             let path = entry.dir.filter(|dir| Path::new(dir).is_dir())?;
             Some((
                 entry.artifact_id?,
-                Installed {
-                    path,
-                    version: entry.version,
-                    size_bytes: None,
+                Found {
+                    installed: Installed {
+                        path,
+                        version: entry.version,
+                        size_bytes: None,
+                    },
+                    namespace: entry.namespace,
+                    item: entry.item_id,
                 },
             ))
         })
@@ -246,10 +289,12 @@ struct Manifest {
     install_location: String,
     app_version_string: Option<String>,
     install_size: Option<i64>,
+    catalog_namespace: Option<String>,
+    catalog_item_id: Option<String>,
 }
 
-fn read_manifests(dir: &Path) -> InstalledMap {
-    let mut games = InstalledMap::new();
+fn read_manifests(dir: &Path) -> HashMap<String, Found> {
+    let mut games = HashMap::new();
     for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
         if entry.path().extension().is_none_or(|ext| ext != "item") {
             continue;
@@ -262,10 +307,14 @@ fn read_manifests(dir: &Path) -> InstalledMap {
         {
             games.insert(
                 game.app_name,
-                Installed {
-                    path: game.install_location,
-                    version: game.app_version_string,
-                    size_bytes: game.install_size,
+                Found {
+                    installed: Installed {
+                        path: game.install_location,
+                        version: game.app_version_string,
+                        size_bytes: game.install_size,
+                    },
+                    namespace: game.catalog_namespace,
+                    item: game.catalog_item_id,
                 },
             );
         }
@@ -348,8 +397,30 @@ mod tests {
         std::fs::write(dir.path().join("d.item"), "lixo").unwrap();
         let games = read_manifests(dir.path());
         assert_eq!(games.len(), 1);
-        assert_eq!(games["Tunic"].size_bytes, Some(7));
+        assert_eq!(games["Tunic"].installed.size_bytes, Some(7));
         assert!(read_manifests(&dir.path().join("nada")).is_empty());
+    }
+
+    #[test]
+    fn refuses_codes_that_would_change_the_address() {
+        let game = |namespace: Option<&str>, item: Option<&str>| Found {
+            installed: Installed::default(),
+            namespace: namespace.map(str::to_owned),
+            item: item.map(str::to_owned),
+        };
+        assert!(full_name(&game(Some("ns"), Some("item")), "App").is_some());
+        for (namespace, item) in [
+            (None, Some("item")),
+            (Some("ns"), None),
+            (Some(""), Some("item")),
+            (Some("ns"), Some("x?action=uninstall")),
+        ] {
+            assert_eq!(full_name(&game(namespace, item), "App"), None);
+        }
+        assert_eq!(
+            launch_url("Nenhum"),
+            "com.epicgames.launcher://apps/Nenhum?action=launch&silent=true"
+        );
     }
 
     #[test]
@@ -358,7 +429,8 @@ mod tests {
         let file = dir.path().join("installations.jsonl");
         let line = |id: &str, app: &str, location: &Path, extra: serde_json::Value| {
             let mut entry = serde_json::json!({ "installationId": id, "complete": true,
-                "dir": location, "platform": "Windows", "artifactId": app, "version": "1.0" });
+                "dir": location, "platform": "Windows", "artifactId": app, "version": "1.0",
+                "namespace": "cd14", "itemId": "9a5e" });
             entry
                 .as_object_mut()
                 .unwrap()
@@ -405,8 +477,12 @@ mod tests {
         let mut found: Vec<_> = games.keys().map(String::as_str).collect();
         found.sort_unstable();
         assert_eq!(found, ["Atualizando", "Kinglet"]);
-        assert_eq!(games["Kinglet"].version.as_deref(), Some("1.0"));
-        assert_eq!(Path::new(&games["Kinglet"].path), here);
+        assert_eq!(games["Kinglet"].installed.version.as_deref(), Some("1.0"));
+        assert_eq!(Path::new(&games["Kinglet"].installed.path), here);
+        assert_eq!(
+            full_name(&games["Kinglet"], "Kinglet").as_deref(),
+            Some("cd14%3A9a5e%3AKinglet")
+        );
         assert!(read_installations(&here.join("nada")).is_empty());
     }
 }
