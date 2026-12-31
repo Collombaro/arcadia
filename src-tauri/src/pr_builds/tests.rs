@@ -583,6 +583,7 @@ fn cancel_during_a_dispatch_leaves_the_new_request_whole() {
         title: "antiga".into(),
         run_id: 1,
         error: BUILD_FAILED,
+        auto: false,
     });
     service.net.slow.set(Some("/dispatches"));
     let (requested, ()) = run(futures_util::future::join(
@@ -845,4 +846,448 @@ fn a_bad_state_file_does_not_stop_the_app() {
     }
     // Ao abrir, a build da pasta que está rodando fica anotada.
     assert_eq!(service.folder_build().as_deref(), Some(COMMIT));
+}
+
+const BUILT: &str = "2222222222222222222222222222222222222222";
+
+/// O GitHub com a develop em `status` em relação a qualquer commit.
+fn develop(status: &'static str) -> impl Fn(&Request) -> Answer {
+    let rest = github(pull(36, OWNER_ID, "Collombaro", Some(1)));
+    move |request| {
+        if request.url.contains("/compare/") {
+            answer(200, json!({ "status": status }))
+        } else {
+            rest(request)
+        }
+    }
+}
+
+/// Um pedido do app para a develop, na execução 5.
+fn auto_build(service: &Test, ready: bool) {
+    let saved = files::Saved {
+        pending: Some(Pending {
+            run_id: 5,
+            requested_at: now(),
+            ready,
+            commit: ready.then(|| BUILT.to_owned()),
+            auto: true,
+            ..Pending::default()
+        }),
+        ..files::Saved::default()
+    };
+    files::save(&service.root, &saved).unwrap();
+    if ready {
+        std::fs::write(service.root.join(files::INSTALLER), "nova").unwrap();
+    } else {
+        credentials::save(&service.vault, BUILD_KEY, "chave").unwrap();
+    }
+}
+
+fn saved_pending(service: &Test) -> Option<Pending> {
+    files::load(&service.root).pending
+}
+
+fn sent_to(service: &Test, end: &str) -> usize {
+    let sent = service.net.sent.borrow();
+    sent.iter().filter(|(_, url, _)| url.ends_with(end)).count()
+}
+
+#[test]
+fn a_new_develop_is_asked_for_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let service = service(dir.path(), None, develop("ahead"));
+    assert_eq!(run(service.prepare_develop()).unwrap(), Some(7));
+    let pending = saved_pending(&service).unwrap();
+    assert!(pending.auto && pending.number == 0 && pending.run_id == 7);
+    assert!(has_key(&service));
+    assert!(service.state().unwrap().build.unwrap().auto);
+    {
+        let sent = service.net.sent.borrow();
+        let (_, url, with_token) = &sent[0];
+        assert_eq!(
+            url,
+            &format!("{API}/repos/{REPOSITORY}/compare/{COMMIT}...develop?per_page=1")
+        );
+        assert!(!with_token);
+    }
+    // Na abertura seguinte é acompanhado de novo, sem outro pedido.
+    assert!(service.resume().is_none());
+    assert_eq!(run(service.prepare_develop()).unwrap(), Some(7));
+    assert_eq!(sent_to(&service, "/dispatches"), 1);
+}
+
+#[test]
+fn without_new_commits_nothing_is_asked() {
+    let cases: [(u16, &str, bool); 8] = [
+        (200, "identical", false),
+        (200, "behind", false),
+        (200, "diverged", false),
+        (404, "", false),
+        (0, "", true),
+        (500, "", true),
+        (403, "", true),
+        (429, "", true),
+    ];
+    for (status, comparison, kept) in cases {
+        let dir = tempfile::tempdir().unwrap();
+        let service = service(dir.path(), None, move |request| {
+            assert!(request.url.contains("/compare/"), "só compara");
+            match status {
+                0 => Err(Failure::Network),
+                _ => answer(status, json!({ "status": comparison })),
+            }
+        });
+        assert_eq!(run(service.prepare_develop()).unwrap(), None);
+        auto_build(&service, true);
+        assert_eq!(run(service.prepare_develop()).unwrap(), None);
+        assert_eq!(saved_pending(&service).is_some(), kept, "{status}");
+        let installer = service.root.join(files::INSTALLER);
+        assert_eq!(installer.exists(), kept, "{status}");
+    }
+}
+
+#[test]
+fn preparing_needs_the_develop_a_login_and_no_request() {
+    let silent = |dir: &Path| service(dir, None, |_| panic!("sem rede"));
+    let dir = tempfile::tempdir().unwrap();
+
+    let mut public = silent(dir.path());
+    public.test_app = false;
+    assert_eq!(run(public.prepare_develop()).unwrap(), None);
+
+    let mut in_pr = silent(dir.path());
+    in_pr.running = Some(36);
+    assert_eq!(run(in_pr.prepare_develop()).unwrap(), None);
+
+    let logged_out = silent(dir.path());
+    credentials::delete(&logged_out.vault, TOKENS).unwrap();
+    assert_eq!(run(logged_out.prepare_develop()).unwrap(), None);
+
+    let asked = silent(dir.path());
+    pending(&asked, 36, now());
+    assert_eq!(run(asked.prepare_develop()).unwrap(), None);
+    assert_eq!(saved_pending(&asked).unwrap().run_id, 7);
+}
+
+#[test]
+fn a_ready_build_is_replaced_only_when_develop_moved_again() {
+    for (since_built, expected) in [("identical", None), ("ahead", Some(7))] {
+        let dir = tempfile::tempdir().unwrap();
+        let rest = develop("ahead");
+        let service = service(dir.path(), None, move |request| {
+            if request.url.contains(&format!("/compare/{BUILT}...")) {
+                answer(200, json!({ "status": since_built }))
+            } else {
+                rest(request)
+            }
+        });
+        auto_build(&service, true);
+        assert_eq!(run(service.prepare_develop()).unwrap(), expected);
+        let pending = saved_pending(&service).unwrap();
+        assert!(pending.auto);
+        assert_eq!(pending.ready, expected.is_none());
+        assert_eq!(
+            service.root.join(files::INSTALLER).exists(),
+            expected.is_none()
+        );
+        // A execução já pronta não é cancelada.
+        assert_eq!(sent_to(&service, "/cancel"), 0);
+    }
+}
+
+#[test]
+fn an_auto_build_waits_for_the_user() {
+    let dir = tempfile::tempdir().unwrap();
+    let service = service(dir.path(), None, finished("success"));
+    // O exemplo é cifrado para o PR 36.
+    pending(&service, 36, now());
+    let mut saved = files::load(&service.root);
+    saved.pending.as_mut().unwrap().auto = true;
+    files::save(&service.root, &saved).unwrap();
+    run(service.follow(7, || panic!("não instala sozinha")));
+    let build = service.state().unwrap().build.unwrap();
+    assert!(matches!(build.phase, Phase::Ready));
+    assert!(build.auto && build.error.is_none());
+    assert!(service.resume().is_none());
+    assert!(service.ready().unwrap());
+
+    let mut saved = files::load(&service.root);
+    saved.pending.as_mut().unwrap().number = 0;
+    files::save(&service.root, &saved).unwrap();
+    service.open_pending(|_| Ok(())).unwrap();
+    let back = files::load(&service.root).back.unwrap();
+    assert_eq!(back.commit, sample().sha);
+    assert!(files::intact(&service.folder, &back));
+    assert!(saved_pending(&service).is_none());
+}
+
+#[test]
+fn a_failed_auto_build_is_shown() {
+    let dir = tempfile::tempdir().unwrap();
+    let service = service(dir.path(), None, finished("failure"));
+    pending(&service, 0, now());
+    let mut saved = files::load(&service.root);
+    saved.pending.as_mut().unwrap().auto = true;
+    files::save(&service.root, &saved).unwrap();
+    run(service.follow(7, || panic!("não instala")));
+    let build = service.state().unwrap().build.unwrap();
+    assert!(matches!(build.phase, Phase::Failed));
+    assert!(build.auto);
+}
+
+#[test]
+fn a_pr_replaces_an_auto_build() {
+    for ready in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        let service = service(
+            dir.path(),
+            None,
+            github(pull(36, OWNER_ID, "Collombaro", Some(1))),
+        );
+        auto_build(&service, ready);
+        assert_eq!(run(service.request(36, Some(HEAD))).unwrap(), 7);
+        let pending = saved_pending(&service).unwrap();
+        assert!(!pending.auto && pending.number == 36 && !pending.ready);
+        assert!(has_key(&service));
+        assert!(!service.root.join(files::INSTALLER).exists());
+        assert_eq!(
+            sent_to(&service, "/runs/5/cancel"),
+            usize::from(!ready),
+            "{ready}"
+        );
+    }
+}
+
+#[test]
+fn a_refused_pr_leaves_the_auto_build_whole() {
+    for ready in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        let mut conflicted = pull(36, OWNER_ID, "Collombaro", Some(1));
+        conflicted["mergeable"] = json!(false);
+        let service = service(dir.path(), None, github(conflicted));
+        auto_build(&service, ready);
+        assert_eq!(message(run(service.request(36, Some(HEAD)))), CONFLICT);
+        let pending = saved_pending(&service).unwrap();
+        assert!(pending.auto && pending.run_id == 5);
+        assert_eq!(has_key(&service), !ready);
+        assert_eq!(service.root.join(files::INSTALLER).exists(), ready);
+        assert_eq!(sent_to(&service, "/cancel"), 0);
+    }
+}
+
+#[test]
+fn the_latest_develop_takes_over_an_auto_build() {
+    let dir = tempfile::tempdir().unwrap();
+    let service = service(dir.path(), None, finished("success"));
+    assert_eq!(service.adopt_develop().unwrap(), None);
+
+    auto_build(&service, true);
+    assert_eq!(service.adopt_develop().unwrap(), Some(true));
+    assert!(saved_pending(&service).unwrap().auto);
+
+    pending(&service, 0, now());
+    assert_eq!(service.adopt_develop().unwrap(), None);
+    let mut saved = files::load(&service.root);
+    saved.pending.as_mut().unwrap().auto = true;
+    files::save(&service.root, &saved).unwrap();
+    service.memory().following = Some(7);
+    assert_eq!(service.adopt_develop().unwrap(), Some(false));
+    assert!(!saved_pending(&service).unwrap().auto);
+
+    // O exemplo é cifrado para o PR 36.
+    let mut saved = files::load(&service.root);
+    saved.pending.as_mut().unwrap().number = 36;
+    files::save(&service.root, &saved).unwrap();
+    let installed = Cell::new(false);
+    run(service.follow(7, || {
+        installed.set(true);
+        Ok(())
+    }));
+    assert!(installed.get());
+    assert_eq!(sent_to(&service, "/dispatches"), 0);
+}
+
+#[test]
+fn an_old_state_file_is_a_user_request() {
+    let dir = tempfile::tempdir().unwrap();
+    let service = service(dir.path(), None, |_| panic!("sem rede"));
+    std::fs::create_dir_all(&service.root).unwrap();
+    let old = r#"{"pending":{"number":0,"title":"","runId":7,"requestedAt":1,"ready":false}}"#;
+    std::fs::write(service.root.join("estado.json"), old).unwrap();
+    assert!(!saved_pending(&service).unwrap().auto);
+    assert_eq!(run(service.prepare_develop()).unwrap(), None);
+    assert_eq!(service.adopt_develop().unwrap(), None);
+    assert_eq!(message(run(service.request(0, None))), BUSY);
+    assert_eq!(service.resume(), Some(7));
+}
+
+/// A develop andou e cada disparo abre uma execução nova, a partir da 7.
+fn numbered_runs() -> impl Fn(&Request) -> Answer {
+    let rest = develop("ahead");
+    let next = Cell::new(7);
+    move |request| {
+        if request.url.ends_with("/dispatches") {
+            next.set(next.get() + 1);
+            answer(200, json!({ "workflow_run_id": next.get() - 1 }))
+        } else {
+            rest(request)
+        }
+    }
+}
+
+/// Faz `click` enquanto o disparo do app ainda não respondeu.
+fn during_auto_dispatch(service: &Test, click: impl std::future::Future<Output = ()>) {
+    service.net.slow.set(Some("/dispatches"));
+    let (prepared, ()) = run(futures_util::future::join(
+        service.prepare_develop(),
+        async {
+            assert!(dispatched(service));
+            assert!(saved_pending(service).is_none());
+            click.await;
+        },
+    ));
+    assert_eq!(prepared.unwrap(), Some(7));
+}
+
+#[test]
+fn a_pr_asked_during_the_auto_dispatch_replaces_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let service = service(dir.path(), None, numbered_runs());
+    during_auto_dispatch(&service, async {
+        assert_eq!(service.request(36, Some(HEAD)).await.unwrap(), 8);
+    });
+    let pending = saved_pending(&service).unwrap();
+    assert!(!pending.auto && pending.number == 36 && pending.run_id == 8);
+    assert!(has_key(&service));
+    assert_eq!(sent_to(&service, "/runs/7/cancel"), 1);
+}
+
+#[test]
+fn the_develop_asked_during_the_auto_dispatch_takes_it_over() {
+    let dir = tempfile::tempdir().unwrap();
+    let service = service(dir.path(), None, numbered_runs());
+    during_auto_dispatch(&service, async {
+        service.wait_app_request().await;
+        assert_eq!(service.adopt_develop().unwrap(), Some(false));
+    });
+    assert!(!saved_pending(&service).unwrap().auto);
+    assert_eq!(sent_to(&service, "/dispatches"), 1);
+}
+
+#[test]
+fn a_folder_build_waits_for_the_auto_dispatch() {
+    let dir = tempfile::tempdir().unwrap();
+    let service = service(dir.path(), None, numbered_runs());
+    during_auto_dispatch(&service, async {
+        service.wait_app_request().await;
+        service.open_develop(|| Ok(())).unwrap();
+    });
+    assert!(saved_pending(&service).is_none());
+}
+
+#[test]
+fn a_failed_auto_dispatch_leaves_no_mark() {
+    let dir = tempfile::tempdir().unwrap();
+    let rest = develop("ahead");
+    let service = service(dir.path(), None, move |request| {
+        if request.url.ends_with("/dispatches") {
+            Err(Failure::Network)
+        } else {
+            rest(request)
+        }
+    });
+    assert!(run(service.prepare_develop()).is_err());
+    assert!(!service.memory().asking);
+    assert_eq!(service.memory().following, None);
+}
+
+#[test]
+fn an_unfinished_auto_build_is_decided_on_opening() {
+    // Comparação, idade, o que acompanhar, o que sobra e se a antiga é cancelada.
+    let cases = [
+        ("", 0, None, Some(5), false),
+        ("identical", 0, None, None, true),
+        ("behind", BUILD_LIMIT, None, None, true),
+        ("ahead", 0, Some(5), Some(5), false),
+        ("ahead", BUILD_LIMIT, Some(7), Some(7), true),
+    ];
+    for (comparison, age, followed, left, cancelled) in cases {
+        let dir = tempfile::tempdir().unwrap();
+        let rest = develop(comparison);
+        let service = service(dir.path(), None, move |request| {
+            if comparison.is_empty() {
+                Err(Failure::Network)
+            } else {
+                rest(request)
+            }
+        });
+        auto_build(&service, false);
+        let mut saved = files::load(&service.root);
+        saved.pending.as_mut().unwrap().requested_at = now() - age;
+        files::save(&service.root, &saved).unwrap();
+        assert!(service.resume().is_none());
+
+        assert_eq!(run(service.prepare_develop()).unwrap(), followed);
+        assert_eq!(saved_pending(&service).map(|p| p.run_id), left);
+        assert_eq!(has_key(&service), left.is_some());
+        assert_eq!(
+            sent_to(&service, "/runs/5/cancel"),
+            usize::from(cancelled),
+            "{comparison} {age}"
+        );
+        assert!(service.memory().failed.is_none());
+        assert_eq!(service.memory().following, followed);
+    }
+}
+
+#[test]
+fn a_broken_or_late_auto_build_is_dropped_quietly() {
+    for (conclusion, age) in [("success", 0), ("", BUILD_LIMIT)] {
+        let dir = tempfile::tempdir().unwrap();
+        let reply = finished(conclusion);
+        let service = service(dir.path(), None, move |request| {
+            if conclusion.is_empty() {
+                Err(Failure::Network)
+            } else {
+                reply(request)
+            }
+        });
+        // PR 35 no lugar de 36: a decifragem falha.
+        pending(&service, 35, now() - age);
+        let mut saved = files::load(&service.root);
+        saved.pending.as_mut().unwrap().auto = true;
+        files::save(&service.root, &saved).unwrap();
+        run(service.follow(7, || panic!("não instala")));
+        assert!(service.state().unwrap().build.is_none());
+        assert!(saved_pending(&service).is_none());
+        assert!(!has_key(&service));
+    }
+}
+
+#[test]
+fn an_auto_build_nobody_follows_is_asked_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let service = service(dir.path(), None, numbered_runs());
+    auto_build(&service, false);
+    assert_eq!(service.adopt_develop().unwrap(), None);
+    assert!(saved_pending(&service).unwrap().auto);
+    assert_eq!(run(service.request(0, None)).unwrap(), 7);
+    let pending = saved_pending(&service).unwrap();
+    assert!(!pending.auto && pending.run_id == 7);
+    assert_eq!(sent_to(&service, "/runs/5/cancel"), 1);
+}
+
+#[test]
+fn a_folder_build_drops_an_auto_build_once_it_opens() {
+    for ready in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        let service = service(dir.path(), None, |_| panic!("sem rede"));
+        auto_build(&service, ready);
+        assert!(service.open_develop(|| Err(action("não abriu"))).is_err());
+        assert!(saved_pending(&service).is_some());
+        service.open_develop(|| Ok(())).unwrap();
+        assert!(saved_pending(&service).is_none());
+        assert!(!has_key(&service));
+        assert!(!service.root.join(files::INSTALLER).exists());
+    }
 }

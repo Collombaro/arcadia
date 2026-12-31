@@ -112,6 +112,15 @@ pub async fn test_pr(
     number: u32,
     head_sha: Option<String>,
 ) -> Result<()> {
+    // A develop que o app já está preparando não é compilada de novo.
+    builds.wait_app_request().await;
+    if number == 0 {
+        match builds.adopt_develop()? {
+            Some(true) => return pr_builds::install_ready(&app),
+            Some(false) => return Ok(()),
+            None => {}
+        }
+    }
     let run = builds.request(number, head_sha.as_deref()).await?;
     pr_builds::follow_in_background(app, run);
     Ok(())

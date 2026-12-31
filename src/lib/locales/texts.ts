@@ -738,6 +738,7 @@ export const TEXTS: [string, string, string][] = [
   ["O GitHub está compilando o PR {number}. Pode levar alguns minutos.", "GitHub is building PR {number}. It may take a few minutes.", "GitHub está compilando el PR {number}. Puede tardar unos minutos."],
   ["Baixando a build da develop. A Arcádia fecha e abre de novo sozinha.", "Downloading the develop build. Arcádia closes and opens again by itself.", "Descargando la build de develop. Arcádia se cierra y vuelve a abrirse sola."],
   ["Baixando a build do PR {number}. A Arcádia fecha e abre de novo sozinha.", "Downloading the build of PR {number}. Arcádia closes and opens again by itself.", "Descargando la build del PR {number}. Arcádia se cierra y vuelve a abrirse sola."],
+  ["Develop nova pronta.", "A new develop is ready.", "Hay una develop nueva lista."],
   ["A build da develop está pronta.", "The develop build is ready.", "La build de develop está lista."],
   ["A build do PR {number} está pronta.", "The build of PR {number} is ready.", "La build del PR {number} está lista."],
   ["Instalar agora", "Install now", "Instalar ahora"],

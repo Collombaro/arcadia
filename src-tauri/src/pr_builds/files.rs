@@ -37,6 +37,8 @@ pub struct Pending {
     pub requested_at: u64,
     pub ready: bool,
     pub commit: Option<String>,
+    /// Pedido feito pelo app, que não se instala sozinho.
+    pub auto: bool,
 }
 
 /// Ilegível ou ausente vale como vazio.
