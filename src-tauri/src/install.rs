@@ -15,12 +15,14 @@ use crate::db::Database;
 use crate::error::{Error, Fix, Result};
 use crate::library::{Store, normalize_title};
 use crate::play::Playing;
-use crate::session;
+use crate::session::{self, Session};
 use crate::tools::Tool;
 use crate::transfer::Transfer;
 use crate::{installs, logs, settings, sizes, sync};
 
 const CLI_TIMEOUT: Duration = Duration::from_secs(600);
+/// Para adotar um jogo da Amazon, o Nile lê e confere o jogo inteiro.
+const NILE_IMPORT_TIMEOUT: Duration = Duration::from_secs(6 * 60 * 60);
 const IDLE: Duration = Duration::from_secs(5);
 /// Avisa a tela de downloads.
 const EVENT: &str = "downloads-changed";
@@ -32,6 +34,29 @@ const REFRESH: Duration = Duration::from_secs(1);
 static LIVE: LazyLock<Mutex<HashMap<i64, Transfer>>> = LazyLock::new(Mutex::default);
 /// Acorda a fila quando há algo novo nela.
 static WAKE: Notify = Notify::const_new();
+/// Cópias recém-adotadas cuja verificação espera a janela dos jogos achados fechar:
+/// começando antes, ela ocuparia a CLI que os próximos jogos precisam.
+static HELD: LazyLock<Mutex<HashSet<i64>>> = LazyLock::new(Mutex::default);
+/// Pausa entre as tentativas de usar uma CLI ocupada por pouco tempo.
+const RETRY: Duration = Duration::from_millis(500);
+
+fn held() -> std::sync::MutexGuard<'static, HashSet<i64>> {
+    HELD.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Segura na fila o que for desta cópia. Vale só com o app aberto.
+pub fn hold(copy_id: i64) {
+    held().insert(copy_id);
+}
+
+pub fn unhold(copy_id: i64) {
+    held().remove(&copy_id);
+}
+
+pub fn release_held() {
+    held().clear();
+    WAKE.notify_one();
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -555,27 +580,32 @@ struct Job {
     dir: String,
 }
 
-fn next(conn: &Connection) -> Result<Option<Job>> {
-    Ok(conn
-        .query_row(
-            "SELECT id, copy_id, action, target_dir FROM downloads
-              WHERE state = 'queued' AND copy_id NOT IN (SELECT id FROM copies WHERE store = 'steam')
-              ORDER BY id LIMIT 1",
-            [],
-            |row| {
-                Ok(Job {
-                    id: row.get(0)?,
-                    copy_id: row.get(1)?,
-                    action: match row.get::<_, String>(2)?.as_str() {
-                        "update" => Action::Update,
-                        "verify" => Action::Verify,
-                        _ => Action::Install,
-                    },
-                    dir: row.get(3)?,
-                })
+/// O primeiro da fila que não está segurado.
+fn next(conn: &Connection, held: &HashSet<i64>) -> Result<Option<Job>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, copy_id, action, target_dir FROM downloads
+          WHERE state = 'queued' AND copy_id NOT IN (SELECT id FROM copies WHERE store = 'steam')
+          ORDER BY id",
+    )?;
+    let jobs = stmt.query_map([], |row| {
+        Ok(Job {
+            id: row.get(0)?,
+            copy_id: row.get(1)?,
+            action: match row.get::<_, String>(2)?.as_str() {
+                "update" => Action::Update,
+                "verify" => Action::Verify,
+                _ => Action::Install,
             },
-        )
-        .optional()?)
+            dir: row.get(3)?,
+        })
+    })?;
+    for job in jobs {
+        let job = job?;
+        if !held.contains(&job.copy_id) {
+            return Ok(Some(job));
+        }
+    }
+    Ok(None)
 }
 
 /// O idioma do app ou, se o jogo não tem, o mais próximo que ele tem. Sem isso a
@@ -745,7 +775,7 @@ fn folders(dir: &Path) -> HashSet<PathBuf> {
 }
 
 /// O título só com letras e números, para comparar com nomes de pastas.
-fn plain(title: &str) -> String {
+pub(crate) fn plain(title: &str) -> String {
     normalize_title(title).replace(' ', "")
 }
 
@@ -945,7 +975,12 @@ pub fn start(app: &AppHandle) {
         crate::sync::opened(&app).await;
         loop {
             let job = match allowed(&app) {
-                Ok(true) => next(&app.state::<Database>().lock()).ok().flatten(),
+                Ok(true) => {
+                    let db = app.state::<Database>();
+                    let conn = db.lock();
+                    // Lido com o banco travado: quem segura o faz antes de pôr na fila.
+                    next(&conn, &held()).ok().flatten()
+                }
                 _ => None,
             };
             let Some(job) = job else {
@@ -1192,21 +1227,68 @@ pub async fn import(app: &AppHandle, copy_id: i64, path: &str) -> Result<String>
     }
     let mut result = Err(action("essa pasta não é deste jogo"));
     for folder in candidates(Path::new(path), &copy, &title) {
-        match adopt(app, &copy, &folder).await {
-            Ok(()) => {
+        match adopt(app, &copy, &folder, Busy::Wait).await {
+            Ok(Some(_)) => {
                 let path = folder.display().to_string();
                 installs::set(&db.lock(), copy.store, &copy.id, Some(&path))?;
                 sync::announce(app);
                 return Ok(path);
             }
+            Ok(None) => result = Err(action("essa pasta não é deste jogo")),
             Err(e) => result = Err(e),
         }
     }
     result
 }
 
-async fn adopt(app: &AppHandle, copy: &Copy, folder: &Path) -> Result<()> {
-    let not_here = || action("essa pasta não é deste jogo");
+/// O que fazer quando a CLI da loja está ocupada, como num download.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Busy {
+    Wait,
+    /// Espera os usos curtos, mas não um download da loja.
+    RefuseDownload,
+}
+
+/// Há um download, atualização ou verificação rodando nesta loja?
+fn downloading(conn: &Connection, store: Store) -> Result<bool> {
+    Ok(conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM downloads d JOIN copies c ON c.id = d.copy_id
+          WHERE d.state = 'running' AND c.store = ?1)",
+        [store.as_str()],
+        |row| row.get(0),
+    )?)
+}
+
+/// Adota exatamente esta pasta, sem procurar nas de dentro e sem esperar um download
+/// da loja. `true` se a loja pede que os arquivos sejam verificados.
+pub async fn adopt_folder(app: &AppHandle, copy_id: i64, folder: &Path) -> Result<bool> {
+    let db = app.state::<Database>();
+    let copy = copy(&db.lock(), copy_id)?;
+    if copy.installed {
+        return Err(action("este jogo já está instalado"));
+    }
+    let Some(verify) = adopt(app, &copy, folder, Busy::RefuseDownload).await? else {
+        return Err(action("pasta incompleta ou não aceita pela loja"));
+    };
+    let path = folder.display().to_string();
+    installs::set(&db.lock(), copy.store, &copy.id, Some(&path))?;
+    sync::announce(app);
+    Ok(verify)
+}
+
+/// O Legendary aceita uma pasta que ainda precisa ser verificada, e só avisa.
+fn needs_verify(stderr: &str) -> bool {
+    [
+        "Some files are missing from the game installation",
+        "will have to be verified before it can be updated with legendary",
+    ]
+    .iter()
+    .any(|warning| stderr.contains(warning))
+}
+
+/// `None` se a pasta foi recusada sem uma causa conhecida. `Some(true)` se foi aceita
+/// e precisa ser verificada.
+async fn adopt(app: &AppHandle, copy: &Copy, folder: &Path, busy: Busy) -> Result<Option<bool>> {
     let path = folder.to_string_lossy();
     let (tool, args, done) = match copy.store {
         Store::Epic => (
@@ -1221,17 +1303,41 @@ async fn adopt(app: &AppHandle, copy: &Copy, folder: &Path) -> Result<()> {
         ),
         _ => {
             let marker = folder.join(format!("goggame-{}.info", copy.id));
-            return marker.is_file().then_some(()).ok_or_else(not_here);
+            return Ok(marker.is_file().then_some(false));
         }
     };
-    let output = tool.run_logged_in(app, &args, CLI_TIMEOUT).await?;
+    let timeout = match tool {
+        Tool::Nile => NILE_IMPORT_TIMEOUT,
+        _ => CLI_TIMEOUT,
+    };
+    let output = match busy {
+        Busy::Wait => tool.run_logged_in(app, &args, timeout).await?,
+        Busy::RefuseDownload => {
+            let dir = tool.config_dir(app)?;
+            let session = loop {
+                if downloading(&app.state::<Database>().lock(), copy.store)? {
+                    return Err(action(format!(
+                        "a {} está ocupada agora. Tente de novo quando o download acabar ou for pausado.",
+                        copy.store
+                    )));
+                }
+                if let Some(session) = Session::try_open(tool, dir.clone())? {
+                    break session;
+                }
+                tokio::time::sleep(RETRY).await;
+            };
+            let output = tool.run(app, &args, timeout).await;
+            session.close()?;
+            output?
+        }
+    };
     // As duas saem com 0 também quando recusam.
     if output.stderr.contains(done) {
-        return Ok(());
+        return Ok(Some(needs_verify(&output.stderr)));
     }
     let cause = output.stderr.lines().find_map(|line| tool.diagnose(line));
     logs::error(tool.name(), output.stderr.lines().last().unwrap_or(""));
-    Err(cause.unwrap_or_else(not_here))
+    cause.map_or(Ok(None), Err)
 }
 
 #[cfg(test)]
@@ -1329,6 +1435,64 @@ mod tests {
         let night = (23 * 60, 7 * 60);
         assert!(inside(23 * 60 + 30, night) && inside(60, night) && !inside(12 * 60, night));
         assert!(inside(100, (60, 120)) && !inside(120, (60, 120)));
+    }
+
+    #[test]
+    fn knows_when_legendary_asks_for_a_verification() {
+        for warning in [
+            "WARNING: Some files are missing from the game installation, install may not match.",
+            "WARNING: No .egstore folder, the game will have to be verified before it can be updated with legendary.",
+        ] {
+            assert!(needs_verify(&format!(
+                "{warning}\nINFO: Game has been imported."
+            )));
+        }
+        assert!(!needs_verify("INFO: Game has been imported."));
+    }
+
+    /// Uma cópia por loja pedida, com ids a partir de 1, todas na fila.
+    fn queue(stores: &[Store]) -> (tempfile::TempDir, Database) {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Database::open(&dir.path().join("t.db")).unwrap();
+        for (id, store) in (1..).zip(stores) {
+            db.lock()
+                .execute_batch(&format!(
+                    "INSERT INTO accounts (id, store, external_id) VALUES ({id}, '{0}', '{id}');
+                     INSERT INTO games (id, title, title_normalized) VALUES ({id}, 'j', 'j');
+                     INSERT INTO copies (id, game_id, account_id, store, store_game_id)
+                     VALUES ({id}, {id}, {id}, '{0}', '{id}');
+                     INSERT INTO downloads (id, copy_id, target_dir, action)
+                     VALUES ({id}, {id}, '', 'verify');",
+                    store.as_str()
+                ))
+                .unwrap();
+        }
+        (dir, db)
+    }
+
+    #[test]
+    fn the_queue_skips_a_held_copy() {
+        let (_dir, db) = queue(&[Store::Epic, Store::Gog]);
+        let conn = db.lock();
+        let first = |held: &[i64]| {
+            let held = held.iter().copied().collect();
+            next(&conn, &held).unwrap().map(|job| job.copy_id)
+        };
+        assert_eq!(first(&[]), Some(1));
+        assert_eq!(first(&[1]), Some(2));
+        assert_eq!(first(&[1, 2]), None);
+    }
+
+    #[test]
+    fn only_a_running_download_of_the_store_counts() {
+        let (_dir, db) = queue(&[Store::Epic]);
+        let conn = db.lock();
+        // Só na fila.
+        assert!(!downloading(&conn, Store::Epic).unwrap());
+        conn.execute("UPDATE downloads SET state = 'running'", [])
+            .unwrap();
+        assert!(downloading(&conn, Store::Epic).unwrap());
+        assert!(!downloading(&conn, Store::Amazon).unwrap());
     }
 
     #[test]

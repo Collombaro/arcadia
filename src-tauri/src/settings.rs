@@ -137,6 +137,23 @@ fn write(conn: &Connection, key: &str, value: impl Serialize) -> Result<()> {
     Ok(())
 }
 
+const IGNORED_FOUND: &str = "found.ignored";
+
+/// Pares de cópia e pasta que a pessoa mandou não oferecer mais.
+pub fn ignored_found(conn: &Connection) -> Result<Vec<(i64, String)>> {
+    read(conn, IGNORED_FOUND)
+}
+
+pub fn ignore_found(conn: &Connection, copy: i64, path: &str) -> Result<()> {
+    let mut list = ignored_found(conn)?;
+    let entry = (copy, path.to_owned());
+    if !list.contains(&entry) {
+        list.push(entry);
+        write(conn, IGNORED_FOUND, list)?;
+    }
+    Ok(())
+}
+
 const VAULT_DIR: &str = "vault_dir";
 
 /// Pasta do cofre de instaladores, quando a pessoa escolheu uma.

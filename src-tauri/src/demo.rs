@@ -4,8 +4,10 @@
 use rusqlite::Connection;
 
 use crate::error::Result;
+use crate::found::Found;
 use crate::grouping;
 use crate::library::{Store, normalize_title};
+use crate::settings;
 
 /// Ferramentas de desenvolvimento ficam fora da versão do usuário.
 pub const DEV_TOOLS: bool = cfg!(any(feature = "dev", debug_assertions));
@@ -209,6 +211,40 @@ pub fn seed(conn: &mut Connection) -> Result<()> {
     Ok(())
 }
 
+/// Jogos "achados no disco" para a faixa do exemplo. Nenhuma pasta existe.
+pub fn found(conn: &Connection) -> Result<Vec<Found>> {
+    let mut stmt = conn.prepare(
+        "SELECT c.id, g.title, c.store FROM copies c JOIN games g ON g.id = c.game_id
+          WHERE NOT c.installed AND c.store_game_id IN ('553420', '632470', '753640')
+          ORDER BY g.title",
+    )?;
+    let rows = stmt.query_map([], |row| {
+        Ok((
+            row.get::<_, i64>(0)?,
+            row.get::<_, String>(1)?,
+            row.get::<_, String>(2)?,
+        ))
+    })?;
+    let ignored = settings::ignored_found(conn)?;
+    let mut list = Vec::new();
+    for row in rows {
+        let (copy_id, title, store) = row?;
+        let Some(store) = Store::parse(&store) else {
+            continue;
+        };
+        let path = format!("C:\\Games\\Arcadia\\{store}\\{title}");
+        if !ignored.contains(&(copy_id, path.clone())) {
+            list.push(Found {
+                copy_id,
+                title,
+                store,
+                path,
+            });
+        }
+    }
+    Ok(list)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -224,6 +260,7 @@ mod tests {
             .unwrap()
             .games;
         assert_eq!(games.len(), SAMPLES.len());
+        assert_eq!(found(&db.lock()).unwrap().len(), 3);
         let witcher = games.iter().find(|g| g.version_id == 292030).unwrap();
         assert_eq!((witcher.played_minutes, witcher.copies.len()), (84 * 60, 2));
         assert!(witcher.last_played_at.is_some());

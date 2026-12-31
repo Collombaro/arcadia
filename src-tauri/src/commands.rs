@@ -14,6 +14,7 @@ use crate::credentials::{self, SystemVault};
 use crate::db::{self, Database};
 use crate::error::{Problem, Result};
 use crate::extras;
+use crate::found;
 use crate::grouping;
 use crate::import;
 use crate::install;
@@ -727,6 +728,28 @@ pub async fn uninstall(app: AppHandle, copy: i64) -> Result<Option<i64>> {
 #[tauri::command]
 pub async fn import_folder(app: AppHandle, copy: i64, path: String) -> Result<String> {
     install::import(&app, copy, &path).await
+}
+
+/// Jogos da conta que já estão nas pastas da Arcádia e ela não conhecia.
+#[tauri::command(async)]
+pub fn found_games(app: AppHandle) -> Result<Vec<found::Found>> {
+    found::list(&app)
+}
+
+#[tauri::command]
+pub async fn use_found(app: AppHandle, copy: i64) -> Result<found::Used> {
+    found::adopt(&app, copy).await
+}
+
+/// A janela dos jogos achados fechou: as verificações deles podem começar.
+#[tauri::command(async)]
+pub fn release_found() {
+    install::release_held();
+}
+
+#[tauri::command(async)]
+pub fn ignore_found(app: AppHandle, copy: i64) -> Result<()> {
+    found::ignore(&app, copy)
 }
 
 /// Traz coleções, favoritos e ocultos de outro programa. O do Playnite é um

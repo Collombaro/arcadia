@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { FoundNotice } from "./components/FoundNotice";
 import { LoginNotice } from "./components/LoginNotice";
 import { NoticeBar } from "./components/NoticeBar";
 import { NotePrompt } from "./components/NotePrompt";
@@ -217,6 +218,7 @@ export default function App() {
       )}
       <PrNotice state={pr.state} reload={pr.reload} />
       {!welcome && <LoginNotice stores={summary.data?.stores ?? []} />}
+      {opening === "done" && welcome === false && <FoundNotice revision={revision} />}
       <main key={view.page} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         {view.page === "library" && vitrine && !waiting && !welcome && !search && !opened && !controller && (
           <Vitrine

@@ -12,6 +12,7 @@ mod discord;
 mod editions;
 mod error;
 mod extras;
+mod found;
 mod fuzzy;
 mod grouping;
 mod import;
@@ -243,6 +244,10 @@ pub fn run() {
             commands::open_steam_downloads,
             commands::uninstall,
             commands::import_folder,
+            commands::found_games,
+            commands::use_found,
+            commands::ignore_found,
+            commands::release_found,
             commands::import_library,
             commands::download_rules,
             commands::save_download_rules,
