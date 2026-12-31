@@ -632,6 +632,14 @@ export interface PullRequest {
 }
 
 // Um método por comando de src-tauri/src/commands.rs.
+/** Um jogo da conta que já está numa pasta da Arcádia. */
+export interface FoundGame {
+  copyId: number;
+  title: string;
+  store: Store;
+  path: string;
+}
+
 export const api = {
   setLanguage: (language: string) => invoke<void>("set_language", { language }),
   randomGame: (filter: GameFilter, except: number | null) =>
@@ -730,6 +738,12 @@ export const api = {
   makeRoom: (copy: number) => invoke<RoomPlan | null>("make_room", { copy }),
   importFolder: (copy: number, path: string) => invoke<string>("import_folder", { copy, path }),
   restore: (copy: number) => invoke<string>("restore", { copy }),
+  foundGames: () => invoke<FoundGame[]>("found_games"),
+  /** `verifying`: a verificação dos arquivos entrou na fila. */
+  adoptFound: (copy: number) => invoke<{ path: string; verifying: boolean }>("use_found", { copy }),
+  ignoreFound: (copy: number) => invoke<void>("ignore_found", { copy }),
+  /** Deixa começar as verificações dos jogos adotados pela oferta. */
+  releaseFound: () => invoke<void>("release_found"),
   bridge: (from: number, to: number) => invoke<string>("bridge", { from, to }),
   disk: () => invoke<DiskEntry[]>("disk"),
   downloadRules: () => invoke<DownloadRules>("download_rules"),

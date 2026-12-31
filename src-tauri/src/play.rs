@@ -368,7 +368,7 @@ fn split_arguments(text: &str) -> Vec<String> {
 }
 
 /// O programa, os argumentos e a pasta que o `goggame-<id>.info` manda abrir.
-fn gog_task(dir: &Path, id: &str) -> Result<(PathBuf, Vec<String>, PathBuf)> {
+pub(crate) fn gog_task(dir: &Path, id: &str) -> Result<(PathBuf, Vec<String>, PathBuf)> {
     let broken = || {
         Error::Fixable(
             "Não achei o programa deste jogo. Algum arquivo pode ter sido apagado.",

@@ -1,6 +1,18 @@
 // Cada linha: português (a chave), inglês e espanhol.
 export const TEXTS: [string, string, string][] = [
   // Interface
+  ["Há um jogo seu já baixado na pasta da Arcádia.", "One of your games is already downloaded in the Arcádia folder.", "Hay un juego tuyo ya descargado en la carpeta de Arcádia."],
+  ["Há {count} jogos seus já baixados na pasta da Arcádia.", "{count} of your games are already downloaded in the Arcádia folder.", "Hay {count} juegos tuyos ya descargados en la carpeta de Arcádia."],
+  ["Ver os jogos", "See the games", "Ver los juegos"],
+  ["Jogos já baixados", "Games already downloaded", "Juegos ya descargados"],
+  ["Desinstalar por aqui apaga os arquivos desta pasta, mesmo que outro programa também use.", "Uninstalling from here deletes the files in this folder, even if another app also uses it.", "Desinstalar desde aquí borra los archivos de esta carpeta, aunque otro programa también la use."],
+  ["A Arcádia não consegue conferir se um jogo da GOG está completo.", "Arcádia can't check whether a GOG game is complete.", "Arcádia no puede comprobar si un juego de GOG está completo."],
+  ["Ignorar", "Ignore", "Ignorar"],
+  ["Usar todos", "Use all", "Usar todos"],
+  ["Adicionando {title}", "Adding {title}", "Añadiendo {title}"],
+  ["{title}: já está na biblioteca. A verificação entrou na fila de downloads e baixa só o que faltar.", "{title}: now in your library. A verification is in the download queue and only downloads what's missing.", "{title}: ya está en la biblioteca. La verificación entró en la cola de descargas y solo baja lo que falte."],
+  ["{title}: já está na biblioteca.", "{title}: now in your library.", "{title}: ya está en la biblioteca."],
+  ["Nada mais para adicionar.", "Nothing else to add.", "No queda nada por añadir."],
   ["Baixando a versão {version}. A Arcádia fecha e abre de novo sozinha.", "Downloading version {version}. Arcádia will close and reopen by itself.", "Descargando la versión {version}. Arcádia se cerrará y se abrirá sola."],
   ["A versão {version} da Arcádia saiu.", "Arcádia {version} is out.", "Ya salió Arcádia {version}."],
   ["Atualizar agora", "Update now", "Actualizar ahora"],
@@ -782,6 +794,10 @@ export const TEXTS: [string, string, string][] = [
 
 // Frases que o motor do app manda prontas (src-tauri/src).
 export const ENGINE: [string, string, string][] = [
+  ["a {store} está ocupada agora. Tente de novo quando o download acabar ou for pausado.", "{store} is busy right now. Try again when the download finishes or is paused.", "{store} está ocupada ahora. Inténtalo de nuevo cuando la descarga termine o se pause."],
+  ["este jogo já está instalado", "this game is already installed", "este juego ya está instalado"],
+  ["pasta incompleta ou não aceita pela loja", "the folder is incomplete or the store didn't accept it", "la carpeta está incompleta o la tienda no la aceptó"],
+  ["a pasta deste jogo não está mais disponível", "this game's folder is no longer available", "la carpeta de este juego ya no está disponible"],
   ["Grafite", "Graphite", "Grafito"],
   ["Fliperama", "Arcade", "Recreativa"],
   ["Vinho", "Wine", "Vino"],
