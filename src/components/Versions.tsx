@@ -19,7 +19,7 @@ export function Versions({ versions, active, onShow, onPin, onSplit, onAction }:
   const list = [...versions].sort((a, b) => Number(a.hidden) - Number(b.hidden) || a.id - b.id);
   const visible = versions.filter((v) => !v.hidden).length;
   return (
-    <section aria-label={t("Versões")} className="px-8 pt-6">
+    <section aria-label={t("Versões")} className="px-gutter pt-6">
       <h2 className="pb-1 font-semibold">{t("Versões")}</h2>
       <ul>
         {list.map((version) => (

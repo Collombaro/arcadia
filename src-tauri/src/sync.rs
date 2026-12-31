@@ -3,6 +3,8 @@
 
 use std::collections::BTreeMap;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
@@ -26,6 +28,8 @@ pub fn announce(app: &AppHandle) {
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct SyncStatus {
     busy: bool,
+    /// Só na sincronização de `start`, não ao conectar ou desconectar.
+    syncing: bool,
     error: Option<String>,
     fix: Option<Fix>,
 }
@@ -33,6 +37,8 @@ pub struct SyncStatus {
 pub struct SyncState {
     demo: bool,
     stores: Mutex<BTreeMap<Store, SyncStatus>>,
+    /// A sincronização da abertura já foi disparada.
+    started: AtomicBool,
 }
 
 impl SyncState {
@@ -40,11 +46,48 @@ impl SyncState {
         Self {
             demo,
             stores: Mutex::default(),
+            started: AtomicBool::new(false),
         }
     }
 
     pub fn status(&self, store: Store) -> SyncStatus {
         self.with(store, |status| status.clone())
+    }
+
+    /// Falso só entre a janela nascer e `start_all` marcar as lojas. O exemplo não
+    /// sincroniza, e não há o que esperar.
+    pub fn started(&self) -> bool {
+        self.demo || self.started.load(Ordering::SeqCst)
+    }
+
+    /// Se a sincronização da abertura já foi disparada e nenhuma loja segue nela.
+    fn settled(&self) -> bool {
+        let stores = self.stores.lock().unwrap_or_else(|e| e.into_inner());
+        self.started() && !stores.values().any(|status| status.syncing)
+    }
+
+    /// Ocupa a loja, se ela estiver livre.
+    fn claim(&self, store: Store, syncing: bool) -> Result<()> {
+        self.with(store, |status| {
+            if status.busy {
+                return Err(Error::Busy);
+            }
+            status.busy = true;
+            status.syncing = syncing;
+            Ok(())
+        })
+    }
+
+    /// Libera a loja, guardando o que deu errado.
+    fn release(&self, store: Store, error: Option<Error>) {
+        self.with(store, |status| {
+            *status = SyncStatus {
+                busy: false,
+                syncing: false,
+                fix: error.as_ref().and_then(Error::fix),
+                error: error.map(|e| e.to_string()),
+            }
+        });
     }
 
     fn with<T>(&self, store: Store, f: impl FnOnce(&mut SyncStatus) -> T) -> T {
@@ -61,18 +104,12 @@ struct Turn {
 }
 
 impl Turn {
-    fn take(app: &AppHandle, store: Store) -> Result<Self> {
+    fn take(app: &AppHandle, store: Store, syncing: bool) -> Result<Self> {
         let state = app.state::<SyncState>();
         if state.demo {
             return Err(Error::Demo);
         }
-        state.with(store, |status| {
-            if status.busy {
-                return Err(Error::Busy);
-            }
-            status.busy = true;
-            Ok(())
-        })?;
+        state.claim(store, syncing)?;
         announce(app);
         Ok(Self {
             app: app.clone(),
@@ -94,14 +131,16 @@ impl Turn {
 impl Drop for Turn {
     fn drop(&mut self) {
         let error = self.error.take();
-        self.app.state::<SyncState>().with(self.store, |status| {
-            *status = SyncStatus {
-                busy: false,
-                fix: error.as_ref().and_then(Error::fix),
-                error: error.map(|e| e.to_string()),
-            }
-        });
+        self.app.state::<SyncState>().release(self.store, error);
         announce(&self.app);
+    }
+}
+
+/// Volta quando a sincronização da abertura termina. Um download segura o login da loja
+/// até o fim: se começasse antes, a tela de abertura esperaria por ele.
+pub async fn opened(app: &AppHandle) {
+    while !app.state::<SyncState>().settled() {
+        tokio::time::sleep(Duration::from_millis(300)).await;
     }
 }
 
@@ -109,6 +148,10 @@ pub fn start_all(app: &AppHandle) {
     for store in Store::ALL {
         start(app, store);
     }
+    app.state::<SyncState>()
+        .started
+        .store(true, Ordering::SeqCst);
+    announce(app);
 }
 
 pub fn start(app: &AppHandle, store: Store) {
@@ -121,7 +164,7 @@ pub fn start(app: &AppHandle, store: Store) {
         return;
     }
     // Já ocupada: a sincronização em andamento serve.
-    let Ok(turn) = Turn::take(app, store) else {
+    let Ok(turn) = Turn::take(app, store, true) else {
         return;
     };
     tauri::async_runtime::spawn(async move {
@@ -157,7 +200,7 @@ fn save(app: &AppHandle, store: Store, identity: &Identity) -> Result<()> {
 }
 
 pub async fn connect(app: &AppHandle, store: Store) -> Result<bool> {
-    let turn = Turn::take(app, store)?;
+    let turn = Turn::take(app, store, false)?;
     let Some(identity) = stores::log_in(app, store).await? else {
         return Ok(false);
     };
@@ -173,7 +216,7 @@ async fn connect_with(
     store: Store,
     identity: impl Future<Output = Result<Identity>>,
 ) -> Result<()> {
-    let turn = Turn::take(app, store)?;
+    let turn = Turn::take(app, store, false)?;
     save(app, store, &identity.await?)?;
     drop(turn);
     start(app, store);
@@ -189,7 +232,7 @@ pub async fn connect_epic(app: &AppHandle, code: &str) -> Result<()> {
 }
 
 pub async fn disconnect(app: &AppHandle, store: Store) -> Result<()> {
-    let _turn = Turn::take(app, store)?;
+    let _turn = Turn::take(app, store, false)?;
     if store == Store::Manual {
         app.state::<Database>()
             .lock()
@@ -197,4 +240,43 @@ pub async fn disconnect(app: &AppHandle, store: Store) -> Result<()> {
     }
     stores::log_out(app, store).await?;
     library::remove_account(&mut app.state::<Database>().lock(), store)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_sync_counts_as_syncing() {
+        let state = SyncState::new(false);
+        state.claim(Store::Epic, true).unwrap();
+        state.claim(Store::Gog, false).unwrap();
+        assert!(state.status(Store::Epic).syncing);
+        let connecting = state.status(Store::Gog);
+        assert!(connecting.busy && !connecting.syncing);
+        assert!(state.claim(Store::Epic, false).is_err());
+        assert!(state.status(Store::Epic).syncing);
+        state.release(Store::Epic, Some(Error::Demo));
+        let done = state.status(Store::Epic);
+        assert!(!done.busy && !done.syncing && done.error.is_some());
+    }
+
+    #[test]
+    fn downloads_wait_for_the_opening_sync() {
+        let state = SyncState::new(false);
+        assert!(!state.settled());
+        state.claim(Store::Amazon, true).unwrap();
+        state.started.store(true, Ordering::SeqCst);
+        assert!(!state.settled());
+        state.release(Store::Amazon, Some(Error::Demo));
+        assert!(state.settled());
+        state.claim(Store::Gog, false).unwrap();
+        assert!(state.settled());
+    }
+
+    #[test]
+    fn the_sample_library_has_no_sync_to_wait_for() {
+        assert!(SyncState::new(true).started());
+        assert!(!SyncState::new(false).started());
+    }
 }

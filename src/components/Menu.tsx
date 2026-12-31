@@ -47,7 +47,7 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
         <ChevronDown aria-hidden="true" className="ml-0.5 inline size-4" strokeWidth={1.75} />
       </TextButton>
       {open && (
-        <ul role="menu" aria-label={label} className="absolute top-full left-0 z-20 mt-1 min-w-48 border border-line bg-panel py-1">
+        <ul role="menu" aria-label={label} className="popover absolute top-full left-0 z-20 mt-1 min-w-48 px-[min(var(--popover-radius),5px)] py-1">
           {items.map((item) => (
             <li key={item.label} role="none">
               <button
@@ -57,7 +57,7 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
                   setOpen(false);
                   item.run();
                 }}
-                className="block w-full px-4 py-1.5 text-left whitespace-nowrap -outline-offset-2 hover:bg-raised"
+                className="block w-full rounded-(--control-radius) px-4 py-1.5 text-left whitespace-nowrap -outline-offset-2 hover:bg-raised"
               >
                 {item.label}
               </button>

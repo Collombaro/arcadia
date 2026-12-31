@@ -175,6 +175,21 @@ fn parse(tool: Tool, output: &str, language: &str) -> Sizes {
     }
 }
 
+/// Quanto um download parado ainda vai ocupar. `done` e `total` contam o que se baixa,
+/// que a loja comprime: a parte que já veio vale para o tamanho no disco em proporção.
+pub fn still_needed(disk: Option<i64>, total: Option<i64>, done: Option<i64>) -> Option<i64> {
+    let done = done.unwrap_or(0).max(0);
+    match (disk, total.filter(|total| *total > 0)) {
+        (Some(disk), Some(total)) => {
+            let written = i128::from(disk) * i128::from(done.min(total)) / i128::from(total);
+            Some(disk - written as i64)
+        }
+        (None, Some(total)) => Some((total - done).max(0)),
+        // Sem o total não dá para saber quanto já está no disco.
+        (disk, None) => disk,
+    }
+}
+
 /// Quanto falta no disco de `folder` para `needed` bytes. `None` quando cabe ou
 /// não dá para saber.
 pub fn missing(folder: &str, needed: i64) -> Option<i64> {
@@ -196,6 +211,17 @@ pub fn remember(conn: &Connection, store: Store, folder: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_stopped_download_counts_in_disk_bytes() {
+        // 50 baixados de 100, e o jogo ocupa 200: metade já está no disco.
+        assert_eq!(still_needed(Some(200), Some(100), Some(50)), Some(100));
+        assert_eq!(still_needed(Some(200), Some(100), Some(150)), Some(0));
+        assert_eq!(still_needed(Some(200), Some(100), None), Some(200));
+        assert_eq!(still_needed(None, Some(100), Some(40)), Some(60));
+        assert_eq!(still_needed(Some(200), None, Some(50)), Some(200));
+        assert_eq!(still_needed(None, None, Some(50)), None);
+    }
 
     #[test]
     fn reads_the_size_each_store_reports() {

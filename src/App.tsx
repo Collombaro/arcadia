@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { LoginNotice } from "./components/LoginNotice";
 import { NoticeBar } from "./components/NoticeBar";
 import { NotePrompt } from "./components/NotePrompt";
+import { Opening, openingPending } from "./components/Opening";
+import { PrNotice, usePr } from "./components/PrNotice";
 import { TopBar, type View } from "./components/TopBar";
 import { UpdateNotice } from "./components/UpdateNotice";
-import { api, onLibraryChanged, type Filters, type Settings } from "./lib/api";
-import { keep, load } from "./lib/saved";
+import { api, onLibraryChanged, type Filters, type Settings, type Theme } from "./lib/api";
+import { forgetUpdated, keep, load, openedVersion } from "./lib/saved";
+import { applyTheme, storedTheme } from "./lib/theme";
 import { useQuery } from "./lib/useQuery";
 import { DownloadsPage } from "./pages/DownloadsPage";
 import { DuplicatesPage } from "./pages/DuplicatesPage";
@@ -18,6 +21,7 @@ import { Vitrine } from "./components/Vitrine";
 import { InstallersPage } from "./pages/InstallersPage";
 import { KeysPage } from "./pages/KeysPage";
 import { OwnedPage } from "./pages/OwnedPage";
+import { PullRequestsPage } from "./pages/PullRequestsPage";
 import { WelcomePage } from "./pages/WelcomePage";
 
 /** Onde a pessoa estava, para recarregar a tela não perder a página nem a busca. */
@@ -52,6 +56,17 @@ export default function App() {
     keep(LIBRARY, { view: tab.current, filters });
   }, [view, filters]);
   const summary = useQuery(api.librarySummary);
+  const pr = usePr();
+  /** A tela de abertura. "leaving": ela já está saindo, e tudo atrás pode montar. */
+  const [opening, setOpening] = useState<"waiting" | "leaving" | "done">(() => (openingPending() ? "waiting" : "done"));
+  const waiting = opening === "waiting";
+  const [updated, setUpdated] = useState<string>();
+  useEffect(() => {
+    api.appInfo().then(
+      (info) => setUpdated(openedVersion(info.version)),
+      () => {},
+    );
+  }, []);
   const [revision, setRevision] = useState(0);
   const [attention, setAttention] = useState({ removed: 0, keys: 0 });
   const [settings, setSettings] = useState<Settings>({ cardSize: "medium", theme: "grafite", layout: "palco", noScreenshots: false, noBackups: false, noUpdateCheck: false, currency: "", discordStatus: false });
@@ -64,19 +79,33 @@ export default function App() {
   const loaded = summary.data;
   if (loaded && welcome === undefined) setWelcome(!loaded.stores.some((s) => s.connected));
 
+  /** Até lá, `settings` tem o padrão, que não é a escolha da pessoa. */
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [themes, setThemes] = useState<Theme[]>();
   useEffect(() => {
-    api.getSettings().then(setSettings, (e) => setSettingsError(String(e)));
+    api.getSettings().then(
+      (saved) => {
+        setSettings(saved);
+        setSettingsLoaded(true);
+      },
+      (e) => setSettingsError(String(e)),
+    );
+    api.themes().then(setThemes, (e) => setSettingsError(String(e)));
   }, []);
 
+  const theme = settingsLoaded ? themes?.find((item) => item.id === settings.theme) : undefined;
+  useEffect(() => {
+    if (theme) applyTheme(theme);
+  }, [theme]);
+  const [storedScene] = useState(() => storedTheme().scene);
+  const scene = theme ? theme.scene : storedScene;
+
   const { reload } = summary;
-  useEffect(
-    () =>
-      onLibraryChanged(() => {
-        reload();
-        setRevision((n) => n + 1);
-      }),
-    [reload],
-  );
+  const refresh = useCallback(() => {
+    reload();
+    setRevision((n) => n + 1);
+  }, [reload]);
+  useEffect(() => onLibraryChanged(refresh), [refresh]);
 
   // F5 busca as novidades das lojas, sem recarregar a tela.
   useEffect(() => {
@@ -87,6 +116,13 @@ export default function App() {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
+  }, []);
+
+  // O "Atualizar" do botão direito não passa pelo teclado: o WebView recarrega a tela.
+  // Quem escolhe isso espera o mesmo que o F5, então a busca começa depois da recarga.
+  useEffect(() => {
+    const [page] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+    if (page?.type === "reload") void api.syncLibrary(null).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -109,15 +145,19 @@ export default function App() {
     else if (emptied) setView({ page: "library", store: "steam" });
   }, [gone, emptied]);
 
+  // A página guardada pode não existir nesta Arcádia.
+  const unavailable = view.page === "pulls" && pr.state?.available === false;
   useEffect(() => {
-    document.documentElement.dataset.theme = settings.theme;
-  }, [settings.theme]);
+    if (unavailable) setView({ page: "library", store: null });
+  }, [unavailable]);
 
   async function changeSettings(next: Settings) {
     const previous = settings;
     setSettings(next);
     try {
       await api.saveSettings(next);
+      // Se a leitura inicial falhou, a escolha feita agora ainda precisa valer.
+      setSettingsLoaded(true);
       setSettingsError(undefined);
     } catch (e) {
       setSettings(previous);
@@ -151,7 +191,8 @@ export default function App() {
   const vitrine = settings.layout === "vitrine" && !family && (summary.data?.total ?? 0) > 0;
 
   return (
-    <div className={`flex h-full ${side ? "" : "flex-col"}`}>
+    <>
+    <div inert={opening !== "done"} className={`flex h-full ${side ? "" : "flex-col"} ${scene ? `scene-${scene}` : ""}`}>
       <TopBar
         side={side}
         onController={() => setController(true)}
@@ -162,13 +203,24 @@ export default function App() {
         search={search}
         onSearch={changeSearch}
         attention={attention}
+        testing={!!pr.state?.available}
       />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {!welcome && <UpdateNotice />}
+      {!welcome && (
+        <UpdateNotice
+          updated={updated}
+          onCloseUpdated={() => {
+            forgetUpdated();
+            setUpdated(undefined);
+          }}
+        />
+      )}
+      <PrNotice state={pr.state} reload={pr.reload} />
       {!welcome && <LoginNotice stores={summary.data?.stores ?? []} />}
       <main key={view.page} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
-        {view.page === "library" && vitrine && !welcome && !search && !opened && !controller && (
+        {view.page === "library" && vitrine && !waiting && !welcome && !search && !opened && !controller && (
           <Vitrine
+            scene={theme?.scene ?? null}
             revision={revision}
             summary={summary.data}
             chosen={view.store}
@@ -220,13 +272,29 @@ export default function App() {
           />
         )}
         {view.page === "report" && <ReportPage />}
+        {view.page === "pulls" && pr.state?.available && <PullRequestsPage state={pr.state} reload={pr.reload} />}
       </main>
       <NoticeBar />
-      <NotePrompt />
+      {/* Uma janela modal ficaria por cima da abertura. */}
+      {!waiting && <NotePrompt />}
       </div>
       {controller && (
-        <Vitrine revision={revision} summary={summary.data} onExit={() => setController(false)} />
+        <Vitrine
+          scene={theme?.scene ?? null}
+          revision={revision}
+          summary={summary.data}
+          onExit={() => setController(false)}
+        />
       )}
     </div>
+    {opening !== "done" && (
+      <Opening
+        updated={updated}
+        onFinished={refresh}
+        onLeaving={() => setOpening("leaving")}
+        onDone={() => setOpening("done")}
+      />
+    )}
+    </>
   );
 }

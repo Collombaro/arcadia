@@ -51,7 +51,7 @@ Dados do usuário ficam na pasta de dados do app (`%APPDATA%`), e logins no Gere
 
 - Nenhuma loja fixa na navegação: as abas nascem do que a pessoa conectou.
 - Conectar uma loja é um botão, com o login na página da própria loja. Chave ou código só como alternativa.
-- O padrão é o layout Palco com a paleta Grafite; outros layouts e temas são opção da pessoa e não são descartados. Cantos retos, fonte Archivo. Sem pílulas, brilhos ou ícones decorativos.
+- O padrão é o layout Palco com o tema Grafite; outros layouts e temas são opção da pessoa e não são descartados. No padrão: cantos retos, fonte Archivo, sem pílulas, brilhos ou ícones decorativos. Outros temas podem fugir disso, sempre pelos campos do JSON (`src-tauri/themes/`), nunca com exceção para um tema dentro de um componente.
 - A barra do topo leva o essencial. Função de apoio nova entra no menu Perfil, não em aba genérica.
 - Memória importa: pagine listas grandes e meça o pico ao mexer em capas ou rolagem.
 - Mudança visual vem com print. Use `--exemplo` (Arcádia Dev ou build de debug) para não expor uma biblioteca real.
@@ -77,7 +77,7 @@ O passo a passo está em [CONTRIBUTING.pt-BR.md](CONTRIBUTING.pt-BR.md). O que n
 - Cada mudança nasce da `develop` numa branch própria (`feature/`, `fix/` ou `docs/`, com nome em inglês) e volta por pull request para a `develop`, com o modelo preenchido. Só `hotfix/` sai da `main`.
 - Nenhum pull request é juntado sem o ok do mantenedor, nem os abertos pelo Claude dele: com a verificação verde e os pontos reais do Codex resolvidos, fica aberto na fila. Dado o ok para aquele pull request, o Claude pode juntar.
 - `.github/workflows/checks.yml` roda `npm run verificar` em todo pull request (se só mudou documentação, só as regras rápidas). Com ele falhando, nada é juntado.
-- O Codex revisa cada pull request pelas regras do [AGENTS.md](AGENTS.md). A revisão dele é uma opinião: confirme no código antes de mudar algo, e responda a cada ponto. Regra nova de revisão entra lá.
+- O Codex revisa cada pull request pelas regras do [AGENTS.md](AGENTS.md). A revisão dele é uma opinião: confirme no código antes de mudar algo, e responda a cada ponto. Regra nova de revisão entra lá. Nos pull requests de outras pessoas, quem pede a revisão é `.github/workflows/codex-review.yml`, com um token do mantenedor no ambiente `codex-review`: esse workflow nunca baixa nem roda código do pull request.
 - Para a `develop`, squash. Para a `main`, merge commit, a partir de uma branch `release/X.Y.Z` ou `hotfix/`, nunca da própria `develop`, que o GitHub poderia apagar.
 - Branch juntada é apagada e não é reaproveitada.
 - Não reescreva o histórico da `main` nem da `develop`.
