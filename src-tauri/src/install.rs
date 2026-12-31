@@ -1267,13 +1267,44 @@ pub async fn adopt_folder(app: &AppHandle, copy_id: i64, folder: &Path) -> Resul
     if copy.installed {
         return Err(action("este jogo já está instalado"));
     }
-    let Some(verify) = adopt(app, &copy, folder, Busy::RefuseDownload).await? else {
-        return Err(action("pasta incompleta ou não aceita pela loja"));
+    let tool = tool_of(copy.store)?;
+    let verify = if already_there(tool, &tool.config_dir(app)?, &copy.id, folder) {
+        // A CLI recusaria importar o que ela já tem. Só falta conferir os arquivos.
+        true
+    } else {
+        adopt(app, &copy, folder, Busy::RefuseDownload)
+            .await?
+            .ok_or_else(|| action("pasta incompleta ou não aceita pela loja"))?
     };
     let path = folder.display().to_string();
     installs::set(&db.lock(), copy.store, &copy.id, Some(&path))?;
     sync::announce(app);
     Ok(verify)
+}
+
+/// A CLI já tem este jogo como instalado nesta mesma pasta, e só a Arcádia não sabia?
+fn already_there(tool: Tool, config: &Path, id: &str, folder: &Path) -> bool {
+    let file = match tool {
+        Tool::Legendary => "installed.json",
+        Tool::Nile => "nile/installed.json",
+        Tool::Gogdl => return false,
+    };
+    let json: serde_json::Value = std::fs::read(config.join(file))
+        .ok()
+        .and_then(|json| serde_json::from_slice(&json).ok())
+        .unwrap_or_default();
+    let path = match tool {
+        Tool::Legendary => json[id]["install_path"].as_str(),
+        _ => json
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|game| game["id"] == id)
+            .and_then(|game| game["path"].as_str()),
+    };
+    // Pelo caminho real: a barra e as maiúsculas podem mudar de um para o outro.
+    path.and_then(|path| Path::new(path).canonicalize().ok())
+        .is_some_and(|path| folder.canonicalize().is_ok_and(|folder| folder == path))
 }
 
 /// O Legendary aceita uma pasta que ainda precisa ser verificada, e só avisa.
@@ -1435,6 +1466,25 @@ mod tests {
         let night = (23 * 60, 7 * 60);
         assert!(inside(23 * 60 + 30, night) && inside(60, night) && !inside(12 * 60, night));
         assert!(inside(100, (60, 120)) && !inside(120, (60, 120)));
+    }
+
+    #[test]
+    fn knows_what_the_tool_already_has_in_the_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let (game, other) = (dir.path().join("TwentyXX"), dir.path().join("Outro"));
+        for path in [&game, &other, &dir.path().join("nile")] {
+            std::fs::create_dir(path).unwrap();
+        }
+        let has = |tool, id: &str, folder: &Path| already_there(tool, dir.path(), id, folder);
+        assert!(!has(Tool::Legendary, "Quail", &game));
+        let epic = serde_json::json!({ "Quail": { "install_path": game } });
+        std::fs::write(dir.path().join("installed.json"), epic.to_string()).unwrap();
+        let amazon = serde_json::json!([{ "id": "a1", "path": game }]);
+        std::fs::write(dir.path().join("nile/installed.json"), amazon.to_string()).unwrap();
+        for (tool, id) in [(Tool::Legendary, "Quail"), (Tool::Nile, "a1")] {
+            assert!(has(tool, id, &game));
+            assert!(!has(tool, id, &other) && !has(tool, "nenhum", &game));
+        }
     }
 
     #[test]
