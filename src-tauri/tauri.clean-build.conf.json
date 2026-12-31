@@ -1,5 +1,19 @@
 {
   "productName": "Arcadia Teste",
   "mainBinaryName": "arcadia-teste",
-  "identifier": "io.github.collombaro.arcadia.teste"
+  "identifier": "io.github.collombaro.arcadia.teste",
+  "bundle": {
+    "icon": [
+      "icons/test/32x32.png",
+      "icons/test/128x128.png",
+      "icons/test/128x128@2x.png",
+      "icons/test/icon.icns",
+      "icons/test/icon.ico"
+    ],
+    "windows": {
+      "nsis": {
+        "installerIcon": "icons/test/icon.ico"
+      }
+    }
+  }
 }
