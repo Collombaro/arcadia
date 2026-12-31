@@ -1,5 +1,6 @@
 //! Epic: login e biblioteca pelo Legendary, instalados pelo Epic Games Launcher.
 
+use std::collections::HashMap;
 use std::path::Path;
 
 use serde::Deserialize;
@@ -175,13 +176,67 @@ fn to_imported(game: Game) -> Imported {
     }
 }
 
+/// O launcher novo guarda as instalações em outro lugar e apaga a lista do antigo.
+/// Durante a troca pode haver as duas, e aí vale a do novo.
 pub fn installed() -> Result<InstalledMap> {
-    let Some(data) = super::env_dir("ProgramData") else {
-        return Ok(InstalledMap::new());
-    };
-    Ok(read_manifests(
-        &data.join("Epic/EpicGamesLauncher/Data/Manifests"),
-    ))
+    let mut games = InstalledMap::new();
+    if let Some(data) = super::env_dir("ProgramData") {
+        games = read_manifests(&data.join("Epic/EpicGamesLauncher/Data/Manifests"));
+    }
+    if let Some(data) = super::env_dir("LOCALAPPDATA") {
+        games.extend(read_installations(
+            &data.join("com.epicgames.eglv2/installations.jsonl"),
+        ));
+    }
+    Ok(games)
+}
+
+/// Uma linha do `installations.jsonl`, do launcher novo.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Installation {
+    installation_id: String,
+    /// O mesmo nome que o Legendary chama de `app_name`.
+    artifact_id: Option<String>,
+    dir: Option<String>,
+    version: Option<String>,
+    #[serde(default)]
+    complete: bool,
+    #[serde(default)]
+    deleted: bool,
+    /// Só nos conteúdos adicionais: a instalação do jogo.
+    parent_installation_id: Option<String>,
+}
+
+/// O arquivo só cresce: vale a última linha de cada instalação. O cabeçalho e as
+/// linhas estragadas ficam de fora, sem perder as outras. Durante uma atualização o
+/// launcher marca o jogo como incompleto, mas ele continua instalado.
+fn read_installations(file: &Path) -> InstalledMap {
+    let text = std::fs::read(file).unwrap_or_default();
+    let mut latest: HashMap<String, Installation> = HashMap::new();
+    for line in text.split(|byte| *byte == b'\n') {
+        if let Ok(mut entry) = serde_json::from_slice::<Installation>(line) {
+            entry.complete |= latest
+                .get(&entry.installation_id)
+                .is_some_and(|before| before.complete && !before.deleted);
+            latest.insert(entry.installation_id.clone(), entry);
+        }
+    }
+    latest
+        .into_values()
+        .filter(|entry| entry.complete && !entry.deleted && entry.parent_installation_id.is_none())
+        .filter_map(|entry| {
+            let path = entry.dir.filter(|dir| Path::new(dir).is_dir())?;
+            Some((
+                entry.artifact_id?,
+                Installed {
+                    path,
+                    version: entry.version,
+                    size_bytes: None,
+                },
+            ))
+        })
+        .collect()
 }
 
 #[derive(Deserialize)]
@@ -295,5 +350,63 @@ mod tests {
         assert_eq!(games.len(), 1);
         assert_eq!(games["Tunic"].size_bytes, Some(7));
         assert!(read_manifests(&dir.path().join("nada")).is_empty());
+    }
+
+    #[test]
+    fn reads_the_new_launcher_installations() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("installations.jsonl");
+        let line = |id: &str, app: &str, location: &Path, extra: serde_json::Value| {
+            let mut entry = serde_json::json!({ "installationId": id, "complete": true,
+                "dir": location, "platform": "Windows", "artifactId": app, "version": "1.0" });
+            entry
+                .as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            entry.to_string()
+        };
+        let here = dir.path();
+        let none = || serde_json::json!({});
+        let lines = [
+            r#"{"version":1,"writtenAt":"2026-12-30T00:00:00Z","entries":5}"#.to_owned(),
+            line(
+                "A",
+                "Kinglet",
+                here,
+                serde_json::json!({ "complete": false }),
+            ),
+            line("A", "Kinglet", here, none()),
+            line("F", "Atualizando", here, none()),
+            line(
+                "F",
+                "Atualizando",
+                here,
+                serde_json::json!({ "complete": false }),
+            ),
+            line(
+                "B",
+                "Extra",
+                here,
+                serde_json::json!({ "parentInstallationId": "A" }),
+            ),
+            "{ estragada".to_owned(),
+            line("C", "Removido", here, none()),
+            r#"{"installationId":"C","deleted":true}"#.to_owned(),
+            line(
+                "D",
+                "Baixando",
+                here,
+                serde_json::json!({ "complete": false }),
+            ),
+            line("E", "Apagado", &here.join("sumiu"), none()),
+        ];
+        std::fs::write(&file, lines.join("\r\n")).unwrap();
+        let games = read_installations(&file);
+        let mut found: Vec<_> = games.keys().map(String::as_str).collect();
+        found.sort_unstable();
+        assert_eq!(found, ["Atualizando", "Kinglet"]);
+        assert_eq!(games["Kinglet"].version.as_deref(), Some("1.0"));
+        assert_eq!(Path::new(&games["Kinglet"].path), here);
+        assert!(read_installations(&here.join("nada")).is_empty());
     }
 }
