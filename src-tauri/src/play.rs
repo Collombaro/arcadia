@@ -17,6 +17,7 @@ use crate::db::Database;
 use crate::error::{Error, Fix, Result};
 use crate::library::Store;
 use crate::logs;
+use crate::stores::epic;
 use crate::tools::{Output, Tool};
 use crate::{achievements, backup, discord, installs, scripts, shot, sync, window};
 
@@ -494,10 +495,11 @@ async fn call(app: &AppHandle, copy: i64, target: &Target, first: bool) -> Resul
                 result => result,
             }
         }
-        Store::Epic => open(
-            app,
-            format!("com.epicgames.launcher://apps/{id}?action=launch&silent=true"),
-        ),
+        Store::Epic => {
+            let game = id.clone();
+            let url = tauri::async_runtime::spawn_blocking(move || epic::launch_url(&game)).await?;
+            open(app, url)
+        }
         Store::Amazon if target.managed => {
             call_tool(app, Tool::Nile, copy, target, &["launch", id]).await
         }

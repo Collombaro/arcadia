@@ -86,7 +86,7 @@ dependencies = [
 
 [[package]]
 name = "arcadia"
-version = "1.2.0"
+version = "1.2.1"
 dependencies = [
  "aes-gcm",
  "base64 0.23.1",
