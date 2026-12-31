@@ -32,7 +32,9 @@ function Content({ state, reload }: Props) {
   const { running } = state;
   const error = failure ?? state.error;
   const phase = state.build?.phase;
-  const inProgress = phase !== undefined && phase !== "failed";
+  // O que o app prepara sozinho não trava os botões.
+  const auto = !!state.build?.auto;
+  const inProgress = !auto && phase !== undefined && phase !== "failed";
   const code = state.loginCode ?? "";
   const loginCode = (
     <>
@@ -117,7 +119,7 @@ function Content({ state, reload }: Props) {
       reload={reload}
       failure={failure}
       busy={busy}
-      preparing={phase === "building" || phase === "downloading"}
+      preparing={!auto && (phase === "building" || phase === "downloading")}
       run={run}
     />
   );

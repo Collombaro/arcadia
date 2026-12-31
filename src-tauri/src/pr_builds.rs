@@ -18,9 +18,10 @@ use base64::engine::general_purpose::STANDARD;
 use reqwest::Method;
 use serde::Serialize;
 use serde_json::json;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 use crate::credentials::{self, SystemVault, Vault};
+use crate::db::Database;
 use crate::error::{Error, Result};
 use crate::{local_build, update};
 use files::Pending;
@@ -116,6 +117,7 @@ pub struct BuildView {
     title: String,
     phase: Phase,
     error: Option<String>,
+    auto: bool,
 }
 
 #[derive(Serialize)]
@@ -154,6 +156,7 @@ struct Failed {
     title: String,
     run_id: u64,
     error: &'static str,
+    auto: bool,
 }
 
 /// O que não vai para o disco. O mesmo cadeado protege o `estado.json`.
@@ -167,6 +170,19 @@ struct Memory {
     downloading: Option<u64>,
     /// Por que a build pronta ainda não foi instalada.
     blocked: Option<String>,
+    /// O app está disparando um pedido por conta própria.
+    asking: bool,
+    /// A execução que o app mandou acompanhar nesta abertura.
+    following: Option<u64>,
+}
+
+/// Desmarca `asking` em qualquer saída.
+struct Asking<'a>(&'a Mutex<Memory>);
+
+impl Drop for Asking<'_> {
+    fn drop(&mut self) {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).asking = false;
+    }
 }
 
 pub struct Service<T, V> {
@@ -308,6 +324,7 @@ impl<T: Transport, V: Vault> Service<T, V> {
                     title: pending.title,
                     phase,
                     error,
+                    auto: pending.auto,
                 })
             }
             (None, Some(failed)) => Some(BuildView {
@@ -315,6 +332,7 @@ impl<T: Transport, V: Vault> Service<T, V> {
                 title: failed.title.clone(),
                 phase: Phase::Failed,
                 error: Some(failed.error.into()),
+                auto: failed.auto,
             }),
             (None, None) => None,
         };
@@ -642,17 +660,41 @@ impl<T: Transport, V: Vault> Service<T, V> {
     /// Dispara o workflow e devolve a execução a acompanhar. Sem `head_sha`, vale o
     /// commit mais novo do PR.
     pub async fn request(&self, number: u32, head_sha: Option<&str>) -> Result<u64> {
+        self.wait_app_request().await;
+        self.ask(number, head_sha, false).await
+    }
+
+    /// Se o app está disparando um pedido, espera terminar: o usuário não vê `BUSY`
+    /// por causa dele.
+    pub async fn wait_app_request(&self) {
+        let asking = self.memory().asking;
+        if asking {
+            drop(self.requesting.lock().await);
+        }
+    }
+
+    /// Um pedido do app dá lugar ao novo; o do usuário, não.
+    async fn ask(&self, number: u32, head_sha: Option<&str>, auto: bool) -> Result<u64> {
         self.require_github()?;
         self.require_allowed(number)?;
-        let _requesting = self.requesting.try_lock().map_err(|_| action(BUSY))?;
+        let (_asking, _requesting) = {
+            // Juntos, para quem espera nunca ver o cadeado preso sem a marca.
+            let mut memory = self.memory();
+            let requesting = self.requesting.try_lock().map_err(|_| action(BUSY))?;
+            memory.asking = auto;
+            (auto.then(|| Asking(&self.memory)), requesting)
+        };
         {
             let mut memory = self.memory();
-            if files::load(&self.root).pending.is_some() {
+            let pending = files::load(&self.root).pending;
+            if pending.as_ref().is_some_and(|p| !p.auto) {
                 return Err(action(BUSY));
             }
             memory.failed = None;
-            memory.blocked = None;
-            memory.downloading = None;
+            if pending.is_none() {
+                memory.blocked = None;
+                memory.downloading = None;
+            }
         }
         let user: github::User = self.get("/user").await?;
         if user.id != OWNER_ID {
@@ -667,13 +709,30 @@ impl<T: Transport, V: Vault> Service<T, V> {
             }
             self.check_pull(number, head_sha).await?
         };
+        let replaced = {
+            let mut memory = self.memory();
+            let mut saved = files::load(&self.root);
+            match &saved.pending {
+                // O usuário pode tê-lo assumido durante as conferências.
+                Some(pending) if !pending.auto => return Err(action(BUSY)),
+                Some(_) => {
+                    memory.blocked = None;
+                    memory.downloading = None;
+                    self.discard(&mut saved)?
+                }
+                None => None,
+            }
+        };
+        if let Some(old) = replaced.filter(|pending| !pending.ready) {
+            self.cancel_run(old.run_id).await;
+        }
         let (private, public) = crypto::new_keys().ok_or_else(|| action(NO_ANSWER))?;
         credentials::save(&self.vault, BUILD_KEY, &STANDARD.encode(private))?;
         let started = self
             .dispatch(number, &head_sha, &STANDARD.encode(public))
             .await
             .and_then(|run_id| {
-                let _memory = self.memory();
+                let mut memory = self.memory();
                 let mut saved = files::load(&self.root);
                 saved.pending = Some(Pending {
                     number,
@@ -682,8 +741,12 @@ impl<T: Transport, V: Vault> Service<T, V> {
                     requested_at: now(),
                     ready: false,
                     commit: None,
+                    auto,
                 });
                 files::save(&self.root, &saved)?;
+                if auto {
+                    memory.following = Some(run_id);
+                }
                 Ok(run_id)
             });
         if started.is_err() {
@@ -706,6 +769,132 @@ impl<T: Transport, V: Vault> Service<T, V> {
             .ok_or_else(|| action(REFUSED))
     }
 
+    // Develop nova
+
+    /// `Some(true)` se a develop tem commits que `base` não tem; `None` se não deu
+    /// para saber.
+    async fn develop_ahead_of(&self, base: &str) -> Option<bool> {
+        if base.is_empty() || !base.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return None;
+        }
+        // Sem token: o repositório é público e o do App não lê o conteúdo.
+        let request = Request {
+            method: Method::GET,
+            url: format!("{API}/repos/{REPOSITORY}/compare/{base}...develop?per_page=1"),
+            token: None,
+            body: Body::Empty,
+            limit: MAX_JSON,
+            timeout: REQUEST_TIME,
+        };
+        let response = self.net.send(request).await.ok()?;
+        if response.status == 404 {
+            return Some(false);
+        }
+        if !response.ok() {
+            return None;
+        }
+        match response.json::<serde_json::Value>()?["status"].as_str()? {
+            "ahead" => Some(true),
+            "identical" | "behind" | "diverged" => Some(false),
+            _ => None,
+        }
+    }
+
+    /// Pede a build da develop se ela andou. Devolve a execução a acompanhar.
+    async fn prepare_develop(&self) -> Result<Option<u64>> {
+        if !self.test_app || self.running.is_some() || self.client_id.is_empty() {
+            return Ok(None);
+        }
+        {
+            let _auth = self.auth.lock().await;
+            if self.stored()?.is_none() {
+                return Ok(None);
+            }
+        }
+        let pending = {
+            let _memory = self.memory();
+            files::load(&self.root).pending
+        };
+        if pending.as_ref().is_some_and(|p| !p.auto) {
+            return Ok(None);
+        }
+        match self.develop_ahead_of(self.commit).await {
+            Some(true) => {}
+            Some(false) => {
+                if let Some(pending) = pending
+                    && let Some(old) = self.discard_auto(pending.run_id)?
+                    && !old.ready
+                {
+                    self.cancel_run(old.run_id).await;
+                }
+                return Ok(None);
+            }
+            None => return Ok(None),
+        }
+        if let Some(pending) = pending {
+            if pending.ready {
+                let built = pending.commit.unwrap_or_default();
+                if self.develop_ahead_of(&built).await != Some(true) {
+                    return Ok(None);
+                }
+            } else if now().saturating_sub(pending.requested_at) < BUILD_LIMIT {
+                return Ok(self.follow_auto(pending.run_id));
+            }
+        }
+        self.ask(0, None, true).await.map(Some)
+    }
+
+    /// Marca o pedido do app como acompanhado, se ainda for o mesmo.
+    fn follow_auto(&self, run_id: u64) -> Option<u64> {
+        let mut memory = self.memory();
+        let same = files::load(&self.root)
+            .pending
+            .is_some_and(|p| p.run_id == run_id && p.auto);
+        if same {
+            memory.following = Some(run_id);
+        }
+        same.then_some(run_id)
+    }
+
+    /// Descarta o pedido do app, se ainda for o mesmo.
+    fn discard_auto(&self, run_id: u64) -> Result<Option<Pending>> {
+        let mut memory = self.memory();
+        let mut saved = files::load(&self.root);
+        if saved
+            .pending
+            .as_ref()
+            .is_none_or(|p| p.run_id != run_id || !p.auto)
+        {
+            return Ok(None);
+        }
+        memory.blocked = None;
+        self.discard(&mut saved)
+    }
+
+    /// "Develop mais nova" com um pedido do app: `None` se não há um, `true` se ele
+    /// está pronto e `false` se passou a se instalar ao terminar. Um que ninguém
+    /// acompanha não serve: `None`, e o novo pedido o substitui.
+    pub fn adopt_develop(&self) -> Result<Option<bool>> {
+        self.require_test_app()?;
+        if self.running.is_some() {
+            return Ok(None);
+        }
+        let memory = self.memory();
+        let mut saved = files::load(&self.root);
+        let Some(pending) = saved.pending.as_mut().filter(|p| p.auto && p.number == 0) else {
+            return Ok(None);
+        };
+        if pending.ready {
+            return Ok(Some(true));
+        }
+        if memory.following != Some(pending.run_id) {
+            return Ok(None);
+        }
+        pending.auto = false;
+        files::save(&self.root, &saved)?;
+        Ok(Some(false))
+    }
+
     // Acompanhamento
 
     /// O pedido desta execução, se ainda vale e não está pronto.
@@ -716,7 +905,7 @@ impl<T: Transport, V: Vault> Service<T, V> {
             .filter(|pending| pending.run_id == run_id && !pending.ready)
     }
 
-    /// Espera a execução, baixa a build e tenta instalar uma vez.
+    /// Espera a execução, baixa a build e, se o usuário a pediu, tenta instalar uma vez.
     pub async fn follow(&self, run_id: u64, install: impl FnOnce() -> Result<()>) {
         loop {
             let Some(pending) = self.waiting_for(run_id) else {
@@ -726,14 +915,21 @@ impl<T: Transport, V: Vault> Service<T, V> {
                 Ok(true) => break,
                 Ok(false) => {
                     if now().saturating_sub(pending.requested_at) >= BUILD_LIMIT {
-                        return self.fail(run_id, BUILD_FAILED);
+                        return self.fail(run_id, BUILD_FAILED, false);
                     }
                 }
-                Err(message) => return self.fail(run_id, message),
+                // `BUILD_FAILED` aqui é a execução que terminou sem sucesso no GitHub.
+                Err(message) => return self.fail(run_id, message, message == BUILD_FAILED),
             }
             self.net.wait(POLL).await;
         }
-        if let Err(e) = install() {
+        let asked = {
+            let _memory = self.memory();
+            files::load(&self.root)
+                .pending
+                .is_some_and(|p| p.run_id == run_id && !p.auto)
+        };
+        if asked && let Err(e) = install() {
             self.memory().blocked = Some(e.to_string());
         }
     }
@@ -844,7 +1040,8 @@ impl<T: Transport, V: Vault> Service<T, V> {
         Ok(pending)
     }
 
-    fn fail(&self, run_id: u64, error: &'static str) {
+    /// Do que o app pediu sozinho, só a falha da compilação no GitHub aparece.
+    fn fail(&self, run_id: u64, error: &'static str, on_github: bool) {
         let mut memory = self.memory();
         let mut saved = files::load(&self.root);
         if saved.pending.as_ref().is_none_or(|p| p.run_id != run_id) {
@@ -855,11 +1052,16 @@ impl<T: Transport, V: Vault> Service<T, V> {
         if let Err(e) = self.discard(&mut saved) {
             crate::logs::error("build de um PR", &e.to_string());
         }
+        if pending.auto && !on_github {
+            crate::logs::error("build da develop", error);
+            return;
+        }
         memory.failed = Some(Failed {
             number: pending.number,
             title: pending.title,
             run_id,
             error,
+            auto: pending.auto,
         });
     }
 
@@ -878,11 +1080,21 @@ impl<T: Transport, V: Vault> Service<T, V> {
             self.discard(&mut files::load(&self.root))?
         };
         if let Some(pending) = pending {
-            let path = format!("/repos/{REPOSITORY}/actions/runs/{}/cancel", pending.run_id);
-            // Sem resposta do GitHub, o cancelamento no PC vale mesmo assim.
-            let _ = self.call(Method::POST, &path, Body::Empty).await;
+            self.cancel_run(pending.run_id).await;
         }
         Ok(())
+    }
+
+    /// Sem resposta do GitHub, o cancelamento no PC vale mesmo assim.
+    async fn cancel_run(&self, run_id: u64) {
+        let path = format!("/repos/{REPOSITORY}/actions/runs/{run_id}/cancel");
+        let _ = self.call(Method::POST, &path, Body::Empty).await;
+    }
+
+    /// A execução do pedido guardado, para saber se ele mudou.
+    fn pending_run(&self) -> Option<u64> {
+        let _memory = self.memory();
+        files::load(&self.root).pending.map(|p| p.run_id)
     }
 
     // Instalação
@@ -926,15 +1138,18 @@ impl<T: Transport, V: Vault> Service<T, V> {
     }
 
     /// Abre um instalador da develop. Na build de um PR, o pedido em andamento sai
-    /// junto: senão a develop o retomaria e instalaria o PR de novo sozinha.
+    /// junto: senão a develop o retomaria e instalaria o PR de novo sozinha. O que o
+    /// app pediu sozinho sai sempre: ficou para trás.
     pub fn open_develop(&self, open: impl FnOnce() -> Result<()>) -> Result<()> {
         // Um pedido no meio do caminho seria gravado depois de esquecido.
         let _idle = self.requesting.try_lock().map_err(|_| action(BUSY))?;
         let _memory = self.memory();
         open()?;
         let mut saved = files::load(&self.root);
-        if self.running.is_some()
-            && saved.pending.is_some()
+        if saved
+            .pending
+            .as_ref()
+            .is_some_and(|p| self.running.is_some() || p.auto)
             && let Err(e) = self.discard(&mut saved)
         {
             crate::logs::error("build de um PR", &e.to_string());
@@ -976,7 +1191,8 @@ impl<T: Transport, V: Vault> Service<T, V> {
         }
         saved
             .pending
-            .filter(|p| !p.ready && self.require_allowed(p.number).is_ok())
+            // O do app, quem decide é `prepare_develop`.
+            .filter(|p| !p.ready && !p.auto && self.require_allowed(p.number).is_ok())
             .map(|p| p.run_id)
     }
 
@@ -1041,7 +1257,13 @@ pub fn follow_in_background(app: AppHandle, run_id: u64) {
     tauri::async_runtime::spawn(async move {
         let service = app.state::<Shared>().inner().clone();
         service.follow(run_id, || install_ready(&app)).await;
+        changed(&app);
     });
+}
+
+/// Avisa a interface para reler o estado.
+fn changed(app: &AppHandle) {
+    let _ = app.emit("pr-changed", ());
 }
 
 /// Na abertura do app.
@@ -1049,6 +1271,26 @@ pub fn start(app: &AppHandle) {
     if let Some(run_id) = app.state::<Shared>().resume() {
         follow_in_background(app.clone(), run_id);
     }
+    let wanted = crate::settings::load(&app.state::<Database>().lock())
+        .is_ok_and(|settings| !settings.no_update_check);
+    if !wanted {
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let service = app.state::<Shared>().inner().clone();
+        let before = service.pending_run();
+        let result = service.prepare_develop().await;
+        // Mesmo com falha, um pedido antigo pode ter sido descartado.
+        if matches!(result, Ok(Some(_))) || service.pending_run() != before {
+            changed(&app);
+        }
+        match result {
+            Ok(Some(run_id)) => follow_in_background(app, run_id),
+            Ok(None) => {}
+            Err(e) => crate::logs::error("build da develop", &e.to_string()),
+        }
+    });
 }
 
 #[cfg(test)]

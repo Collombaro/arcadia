@@ -618,6 +618,8 @@ export interface PrState {
     phase: "building" | "downloading" | "ready" | "failed";
     /** Motivo da falha, ou o que falta para instalar. */
     error: string | null;
+    /** Pedido pelo próprio app: não se instala sozinho. */
+    auto: boolean;
   };
 }
 
@@ -798,6 +800,12 @@ export const api = {
 /** Contas, jogos ou o andamento de uma sincronização mudaram. */
 export function onLibraryChanged(callback: () => void): () => void {
   const unlisten = listen("library-changed", callback);
+  return () => void unlisten.then((stop) => stop());
+}
+
+/** O app pediu, descartou ou terminou uma build da Arcádia Teste. */
+export function onPrChanged(callback: () => void): () => void {
+  const unlisten = listen("pr-changed", callback);
   return () => void unlisten.then((stop) => stop());
 }
 

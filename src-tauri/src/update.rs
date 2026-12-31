@@ -99,12 +99,13 @@ pub fn install_with(app: &AppHandle, open: impl FnOnce() -> Result<()>) -> Resul
     Ok(())
 }
 
-fn install_local(app: &AppHandle) -> Result<()> {
+async fn install_local(app: &AppHandle) -> Result<()> {
     let folder = local_build::folder(app)?;
     let Some(build) = waiting(app, &folder) else {
         return Ok(());
     };
     let builds = app.state::<pr_builds::Shared>();
+    builds.wait_app_request().await;
     install_with(app, || {
         builds.open_develop(|| local_build::start(&folder, &build))
     })
@@ -172,7 +173,7 @@ pub async fn install(app: &AppHandle) -> Result<()> {
         return Err(working());
     }
     if TEST_BUILDS {
-        return install_local(app);
+        return install_local(app).await;
     }
     let Some(mut update) = find(app).await? else {
         return Ok(());

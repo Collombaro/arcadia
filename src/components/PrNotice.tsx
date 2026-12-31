@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, type PrState } from "../lib/api";
+import { api, onPrChanged, type PrState } from "../lib/api";
 import { t } from "../lib/i18n";
 import { ErrorText, TextButton } from "./Page";
 
@@ -14,7 +14,8 @@ const UNAVAILABLE: PrState = {
   build: null,
 };
 
-/** O estado de "Testar um PR". Relido a cada 2 s só enquanto há algo em andamento. */
+/** O estado de "Testar um PR". Relido a cada 2 s só enquanto há algo que o usuário
+ * pediu em andamento, e quando o app avisa que mudou. */
 export function usePr() {
   const [state, setState] = useState<PrState>();
   const latest = useRef(0);
@@ -28,9 +29,11 @@ export function usePr() {
     );
   }, []);
   useEffect(() => void reload(), [reload]);
+  useEffect(() => onPrChanged(() => void reload()), [reload]);
 
   const phase = state?.build?.phase;
-  const polling = !!state?.available && (state.login === "waiting" || phase === "building" || phase === "downloading");
+  const preparing = !state?.build?.auto && (phase === "building" || phase === "downloading");
+  const polling = !!state?.available && (state.login === "waiting" || preparing);
   useEffect(() => {
     if (!polling) return;
     let stopped = false;
@@ -73,9 +76,13 @@ export function usePrAction(reload: () => Promise<void>) {
 /** Avisa, em qualquer tela, da build de um PR: a que está sendo preparada ou a que está rodando. */
 export function PrNotice({ state, reload }: { state?: PrState; reload: () => Promise<void> }) {
   const [later, setLater] = useState(false);
+  const [developLater, setDevelopLater] = useState(false);
   const { failure, busy, run } = usePrAction(reload);
   if (!state?.available) return null;
-  const { running, build } = state;
+  const { running } = state;
+  // O que o app prepara sozinho só aparece quando fica pronto ou falha.
+  const silent = state.build?.auto && (state.build.phase === "building" || state.build.phase === "downloading");
+  const build = silent ? null : state.build;
   const button = (label: string, action: () => Promise<unknown>) => (
     <TextButton disabled={busy} onClick={() => run(action)}>
       {label}
@@ -115,6 +122,16 @@ export function PrNotice({ state, reload }: { state?: PrState; reload: () => Pro
             ? t("Baixando a build da develop. A Arcádia fecha e abre de novo sozinha.")
             : t("Baixando a build do PR {number}. A Arcádia fecha e abre de novo sozinha.", { number })}
         </span>
+      );
+    } else if (build.phase === "ready" && build.auto) {
+      if (developLater) return null;
+      error = failure ?? build.error ?? undefined;
+      content = (
+        <>
+          <span>{t("Develop nova pronta.")}</span>
+          {button(t("Instalar"), api.installPrBuild)}
+          <TextButton onClick={() => setDevelopLater(true)}>{t("Depois")}</TextButton>
+        </>
       );
     } else if (build.phase === "ready") {
       error = failure ?? build.error ?? undefined;
