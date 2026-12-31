@@ -344,7 +344,7 @@ export function useGameAction({ game, store, copies }: Options) {
     const action = install(copy);
     const unread = summary.data?.stores.some((s) => s.store === copy.store && s.unread);
     if (!unread || !OWN_INSTALL.has(copy.store)) return action;
-    const line = t("Não consegui ler os instalados da {nome}. Se o jogo já está no PC, aponte a pasta.", { nome: STORE_NAME[copy.store] });
+    const line = t("Não consegui ler os instalados. Já está no PC? Aponte a pasta.");
     return {
       ...action,
       lines: [...action.lines, line],
