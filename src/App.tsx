@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { LoginNotice } from "./components/LoginNotice";
+import { LoginNotice, UnreadNotice } from "./components/LoginNotice";
 import { NoticeBar } from "./components/NoticeBar";
 import { NotePrompt } from "./components/NotePrompt";
 import { Opening, openingPending } from "./components/Opening";
@@ -217,6 +217,13 @@ export default function App() {
       )}
       <PrNotice state={pr.state} reload={pr.reload} />
       {!welcome && <LoginNotice stores={summary.data?.stores ?? []} />}
+      {!welcome && (
+        <UnreadNotice
+          stores={summary.data?.stores ?? []}
+          onGames={(store) => navigate({ page: "library", store })}
+          onReport={() => navigate({ page: "report" })}
+        />
+      )}
       <main key={view.page} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
         {view.page === "library" && vitrine && !waiting && !welcome && !search && !opened && !controller && (
           <Vitrine

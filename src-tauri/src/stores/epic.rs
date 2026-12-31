@@ -6,9 +6,9 @@ use std::path::Path;
 use serde::Deserialize;
 use tauri::{AppHandle, Url};
 
-use super::{Identity, LIST_TIMEOUT, LOGIN_TIMEOUT, parse};
+use super::{Identity, LIST_TIMEOUT, LOGIN_TIMEOUT, ListState, Reading, parse};
 use crate::error::{Error, Result};
-use crate::library::{Imported, Installed, InstalledMap, Store};
+use crate::library::{Imported, Installed, Store};
 use crate::login::{self, Finish, Login};
 use crate::session;
 use crate::tools::Tool;
@@ -178,17 +178,49 @@ fn to_imported(game: Game) -> Imported {
 
 /// O launcher novo guarda as instalações em outro lugar e apaga a lista do antigo.
 /// Durante a troca pode haver as duas, e aí vale a do novo.
-pub fn installed() -> Result<InstalledMap> {
-    Ok(found()
-        .into_iter()
-        .map(|(id, game)| (id, game.installed))
-        .collect())
+pub fn read(program: bool) -> Reading {
+    let (old, new) = lists();
+    judge(old, new, program)
+}
+
+/// As listas do launcher antigo e do novo.
+fn lists() -> (List, List) {
+    let old = super::env_dir("ProgramData")
+        .map(|data| read_manifests(&data.join("Epic/EpicGamesLauncher/Data/Manifests")));
+    let new = super::env_dir("LOCALAPPDATA")
+        .map(|data| read_installations(&data.join("com.epicgames.eglv2/installations.jsonl")));
+    (old.unwrap_or_default(), new.unwrap_or_default())
+}
+
+fn judge(old: List, new: List, program: bool) -> Reading {
+    // Vale o launcher novo: o que o antigo deixou não compensa um jsonl ilegível.
+    let new_broken = new.understood == 0 && new.unreadable > 0;
+    let old_broken = old.understood == 0 && old.unreadable > 0 && new.understood == 0;
+    let state = if !program {
+        ListState::Ok
+    } else if new_broken {
+        ListState::Broken("nenhuma linha do installations.jsonl foi entendida")
+    } else if old_broken {
+        ListState::Broken("nenhum manifesto do launcher foi entendido")
+    } else if !old.exists && !new.exists {
+        ListState::Missing("as listas do launcher não estão onde se espera")
+    } else {
+        ListState::Ok
+    };
+    let games = old.games.into_iter().chain(new.games);
+    Reading::new(
+        games.map(|(id, game)| (id, game.installed)).collect(),
+        state,
+    )
 }
 
 /// O endereço que faz o launcher da Epic abrir o jogo.
 pub fn launch_url(id: &str) -> String {
-    let app = found()
+    let (old, new) = lists();
+    let app = new
+        .games
         .get(id)
+        .or_else(|| old.games.get(id))
         .and_then(|game| full_name(game, id))
         // Sem os outros códigos, o nome sozinho é o que resta.
         .unwrap_or_else(|| id.to_owned());
@@ -215,17 +247,14 @@ struct Found {
     item: Option<String>,
 }
 
-fn found() -> HashMap<String, Found> {
-    let mut games = HashMap::new();
-    if let Some(data) = super::env_dir("ProgramData") {
-        games = read_manifests(&data.join("Epic/EpicGamesLauncher/Data/Manifests"));
-    }
-    if let Some(data) = super::env_dir("LOCALAPPDATA") {
-        games.extend(read_installations(
-            &data.join("com.epicgames.eglv2/installations.jsonl"),
-        ));
-    }
-    games
+/// O que saiu de uma das listas.
+#[derive(Default)]
+struct List {
+    exists: bool,
+    games: HashMap<String, Found>,
+    /// Entradas entendidas, mesmo de jogo já apagado.
+    understood: usize,
+    unreadable: usize,
 }
 
 /// Uma linha do `installations.jsonl`, do launcher novo.
@@ -250,18 +279,34 @@ struct Installation {
 /// O arquivo só cresce: vale a última linha de cada instalação. O cabeçalho e as
 /// linhas estragadas ficam de fora, sem perder as outras. Durante uma atualização o
 /// launcher marca o jogo como incompleto, mas ele continua instalado.
-fn read_installations(file: &Path) -> HashMap<String, Found> {
-    let text = std::fs::read(file).unwrap_or_default();
+fn read_installations(file: &Path) -> List {
+    let text = match std::fs::read(file) {
+        Ok(text) => text,
+        Err(e) => {
+            return List {
+                exists: file.is_file(),
+                unreadable: usize::from(e.kind() != std::io::ErrorKind::NotFound),
+                ..List::default()
+            };
+        }
+    };
     let mut latest: HashMap<String, Installation> = HashMap::new();
-    for line in text.split(|byte| *byte == b'\n') {
+    let (mut understood, mut unreadable) = (0, 0);
+    let lines = text
+        .split(|byte| *byte == b'\n')
+        .filter(|line| !line.trim_ascii().is_empty());
+    for (at, line) in lines.enumerate() {
         if let Ok(mut entry) = serde_json::from_slice::<Installation>(line) {
+            understood += 1;
             entry.complete |= latest
                 .get(&entry.installation_id)
                 .is_some_and(|before| before.complete && !before.deleted);
             latest.insert(entry.installation_id.clone(), entry);
+        } else if at > 0 || !is_header(line) {
+            unreadable += 1;
         }
     }
-    latest
+    let games = latest
         .into_values()
         .filter(|entry| entry.complete && !entry.deleted && entry.parent_installation_id.is_none())
         .filter_map(|entry| {
@@ -279,7 +324,18 @@ fn read_installations(file: &Path) -> HashMap<String, Found> {
                 },
             ))
         })
-        .collect()
+        .collect();
+    List {
+        exists: true,
+        games,
+        understood,
+        unreadable,
+    }
+}
+
+fn is_header(line: &[u8]) -> bool {
+    serde_json::from_slice::<serde_json::Value>(line)
+        .is_ok_and(|value| value.get("writtenAt").is_some() || value.get("entries").is_some())
 }
 
 #[derive(Deserialize)]
@@ -293,19 +349,25 @@ struct Manifest {
     catalog_item_id: Option<String>,
 }
 
-fn read_manifests(dir: &Path) -> HashMap<String, Found> {
-    let mut games = HashMap::new();
+fn read_manifests(dir: &Path) -> List {
+    let mut list = List {
+        exists: dir.is_dir(),
+        ..List::default()
+    };
     for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
         if entry.path().extension().is_none_or(|ext| ext != "item") {
             continue;
         }
-        let Ok(json) = std::fs::read(entry.path()) else {
+        let game = std::fs::read(entry.path())
+            .ok()
+            .and_then(|json| serde_json::from_slice::<Manifest>(&json).ok());
+        let Some(game) = game else {
+            list.unreadable += 1;
             continue;
         };
-        if let Ok(game) = serde_json::from_slice::<Manifest>(&json)
-            && Path::new(&game.install_location).is_dir()
-        {
-            games.insert(
+        list.understood += 1;
+        if Path::new(&game.install_location).is_dir() {
+            list.games.insert(
                 game.app_name,
                 Found {
                     installed: Installed {
@@ -319,7 +381,7 @@ fn read_manifests(dir: &Path) -> HashMap<String, Found> {
             );
         }
     }
-    games
+    list
 }
 
 #[cfg(test)]
@@ -395,10 +457,10 @@ mod tests {
         write("b.item", "Apagado", &dir.path().join("sumiu"));
         write("c.txt", "Outro", dir.path());
         std::fs::write(dir.path().join("d.item"), "lixo").unwrap();
-        let games = read_manifests(dir.path());
+        let games = read_manifests(dir.path()).games;
         assert_eq!(games.len(), 1);
         assert_eq!(games["Tunic"].installed.size_bytes, Some(7));
-        assert!(read_manifests(&dir.path().join("nada")).is_empty());
+        assert!(read_manifests(&dir.path().join("nada")).games.is_empty());
     }
 
     #[test]
@@ -473,7 +535,7 @@ mod tests {
             line("E", "Apagado", &here.join("sumiu"), none()),
         ];
         std::fs::write(&file, lines.join("\r\n")).unwrap();
-        let games = read_installations(&file);
+        let games = read_installations(&file).games;
         let mut found: Vec<_> = games.keys().map(String::as_str).collect();
         found.sort_unstable();
         assert_eq!(found, ["Atualizando", "Kinglet"]);
@@ -483,6 +545,51 @@ mod tests {
             full_name(&games["Kinglet"], "Kinglet").as_deref(),
             Some("cd14%3A9a5e%3AKinglet")
         );
-        assert!(read_installations(&here.join("nada")).is_empty());
+        assert!(read_installations(&here.join("nada")).games.is_empty());
+    }
+
+    #[test]
+    fn tells_when_the_lists_cannot_be_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let manifests = dir.path().join("Manifests");
+        let file = dir.path().join("installations.jsonl");
+        let read = |program| {
+            judge(
+                read_manifests(&manifests),
+                read_installations(&file),
+                program,
+            )
+            .state
+        };
+        assert!(matches!(read(true), ListState::Missing(_)));
+        assert_eq!(read(false), ListState::Ok);
+
+        std::fs::create_dir(&manifests).unwrap();
+        assert_eq!(read(true), ListState::Ok);
+
+        let header = r#"{"version":1,"writtenAt":"2026-12-30T00:00:00Z","entries":0}"#;
+        std::fs::write(&file, format!("{header}\r\n")).unwrap();
+        assert_eq!(read(true), ListState::Ok);
+
+        let removed = r#"{"installationId":"C","deleted":true}"#;
+        std::fs::write(&file, format!("{header}\n{removed}\n")).unwrap();
+        assert_eq!(read(true), ListState::Ok);
+
+        std::fs::write(&file, format!("{header}\n{{\"novo\":1}}\n")).unwrap();
+        assert!(matches!(read(true), ListState::Broken(_)));
+        assert_eq!(read(false), ListState::Ok);
+
+        // Um `.item` antigo entendido não compensa o jsonl ilegível.
+        let item = manifests.join("a.item");
+        std::fs::write(&item, r#"{"AppName":"A","InstallLocation":"sumiu"}"#).unwrap();
+        assert!(matches!(read(true), ListState::Broken(_)));
+
+        std::fs::remove_file(&file).unwrap();
+        assert_eq!(read(true), ListState::Ok);
+        std::fs::write(&item, "lixo").unwrap();
+        assert!(matches!(read(true), ListState::Broken(_)));
+        // Uma linha entendida no jsonl cobre o `.item` ilegível.
+        std::fs::write(&file, format!("{header}\n{removed}\n")).unwrap();
+        assert_eq!(read(true), ListState::Ok);
     }
 }

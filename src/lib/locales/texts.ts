@@ -1,6 +1,12 @@
 // Cada linha: português (a chave), inglês e espanhol.
 export const TEXTS: [string, string, string][] = [
   // Interface
+  ["Não consegui ler os jogos instalados da {nome}. Alguns podem aparecer como não instalados.", "I couldn't read the games installed from {nome}. Some may show up as not installed.", "No pude leer los juegos instalados de {nome}. Algunos pueden aparecer como no instalados."],
+  ["Ver os jogos", "See the games", "Ver los juegos"],
+  ["Não achei a lista de jogos instalados da {nome} neste PC. Se você tem jogos dela baixados, abra o jogo na Arcádia e aponte a pasta.", "I didn't find the list of games installed from {nome} on this PC. If you have games from it downloaded, open the game in Arcádia and locate the folder.", "No encontré la lista de juegos instalados de {nome} en este PC. Si tienes juegos suyos descargados, abre el juego en Arcádia e indica la carpeta."],
+  ["Não achei a lista de jogos instalados da {nome} neste PC.", "I didn't find the list of games installed from {nome} on this PC.", "No encontré la lista de juegos instalados de {nome} en este PC."],
+  ["Abra a Steam uma vez e volte aqui.", "Open Steam once and come back here.", "Abre Steam una vez y vuelve aquí."],
+  ["Não consegui ler os instalados da {nome}. Se o jogo já está no PC, aponte a pasta.", "I couldn't read what {nome} has installed. If the game is already on this PC, locate the folder.", "No pude leer los instalados de {nome}. Si el juego ya está en el PC, indica la carpeta."],
   ["Baixando a versão {version}. A Arcádia fecha e abre de novo sozinha.", "Downloading version {version}. Arcádia will close and reopen by itself.", "Descargando la versión {version}. Arcádia se cerrará y se abrirá sola."],
   ["A versão {version} da Arcádia saiu.", "Arcádia {version} is out.", "Ya salió Arcádia {version}."],
   ["Atualizar agora", "Update now", "Actualizar ahora"],

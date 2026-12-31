@@ -15,7 +15,7 @@ use tauri::{AppHandle, Url};
 use tokio::sync::Mutex;
 use tokio::time::Instant;
 
-use super::{HTTP, Identity, get_json, parse, vdf};
+use super::{HTTP, Identity, ListState, Reading, get_json, parse, vdf};
 use crate::credentials::{self, SystemVault};
 use crate::error::{Error, Result};
 use crate::library::{Imported, Installed, InstalledMap, Store};
@@ -841,9 +841,10 @@ impl Manifest {
     }
 }
 
-/// Lê os `appmanifest_*.acf` de cada pasta de biblioteca. Pastas de discos
-/// desligados são puladas.
-pub fn manifests(root: &Path) -> Vec<Manifest> {
+/// Lê os `appmanifest_*.acf` de cada pasta de biblioteca e conta quantos havia.
+/// Pastas de discos desligados são puladas.
+fn walk(root: &Path) -> (Vec<Manifest>, usize) {
+    let mut files = 0;
     let mut folders = vec![root.to_owned()];
     if let Some(file) = read_vdf(&root.join("steamapps/libraryfolders.vdf"))
         && let Some(list) = file.get("libraryfolders")
@@ -861,6 +862,7 @@ pub fn manifests(root: &Path) -> Vec<Manifest> {
             if !name.starts_with("appmanifest_") || !name.ends_with(".acf") {
                 continue;
             }
+            files += 1;
             let Some(file) = read_vdf(&entry.path()) else {
                 continue;
             };
@@ -889,11 +891,36 @@ pub fn manifests(root: &Path) -> Vec<Manifest> {
             });
         }
     }
-    games
+    (games, files)
 }
 
-pub fn installed(root: &Path) -> InstalledMap {
-    manifests(root)
+/// `root` é `None` sem a Steam no PC.
+pub fn read(root: Option<&Path>) -> Reading {
+    let Some(root) = root else {
+        return Reading::empty(ListState::Ok);
+    };
+    let (games, state) = scan(root);
+    Reading::new(installed(games), state)
+}
+
+/// Os manifestos e a situação da lista, numa leitura só.
+pub fn scan(root: &Path) -> (Vec<Manifest>, ListState) {
+    let (games, files) = walk(root);
+    let list = root.join("steamapps/libraryfolders.vdf");
+    let state = if files > 0 && games.is_empty() {
+        ListState::Broken("nenhum appmanifest pôde ser lido")
+    } else if !list.exists() {
+        ListState::Missing("o libraryfolders.vdf não existe")
+    } else if read_vdf(&list).is_none_or(|file| file.get("libraryfolders").is_none()) {
+        ListState::Broken("o libraryfolders.vdf não tem o bloco libraryfolders")
+    } else {
+        ListState::Ok
+    };
+    (games, state)
+}
+
+pub fn installed(games: Vec<Manifest>) -> InstalledMap {
+    games
         .into_iter()
         .filter(Manifest::is_installed)
         .map(|game| (game.id, game.installed))
@@ -1070,7 +1097,7 @@ mod tests {
         std::fs::write(root.join("steamapps/appmanifest_1.acf"), manifest(1, 4)).unwrap();
         std::fs::write(root.join("steamapps/appmanifest_2.acf"), manifest(2, 1026)).unwrap();
         std::fs::write(other.join("steamapps/appmanifest_3.acf"), manifest(3, 6)).unwrap();
-        let games = installed(&root);
+        let games = read(Some(&root)).games;
         let mut ids: Vec<_> = games.keys().map(String::as_str).collect();
         ids.sort();
         assert_eq!(ids, ["1", "3"]);
@@ -1085,5 +1112,34 @@ mod tests {
         .unwrap();
         let account = local_account(&root).unwrap();
         assert_eq!((account.id.as_str(), account.name.as_str()), ("2", "B"));
+    }
+
+    #[test]
+    fn tells_when_the_lists_cannot_be_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::create_dir(root.join("steamapps")).unwrap();
+        let state = || read(Some(root)).state;
+        assert_eq!(read(None).state, ListState::Ok);
+        assert!(matches!(state(), ListState::Missing(_)));
+
+        let list = root.join("steamapps/libraryfolders.vdf");
+        std::fs::write(&list, "\"libraryfolders\" { }").unwrap();
+        assert_eq!(state(), ListState::Ok);
+
+        std::fs::write(&list, "\"outro\" { }").unwrap();
+        assert!(matches!(state(), ListState::Broken(_)));
+
+        std::fs::write(&list, "\"libraryfolders\" { }").unwrap();
+        std::fs::write(root.join("steamapps/appmanifest_1.acf"), "lixo").unwrap();
+        assert!(matches!(state(), ListState::Broken(_)));
+
+        // Um entendido, mesmo ainda baixando, já basta.
+        std::fs::write(
+            root.join("steamapps/appmanifest_2.acf"),
+            "\"AppState\" { \"appid\" \"2\" \"installdir\" \"x\" }",
+        )
+        .unwrap();
+        assert_eq!(state(), ListState::Ok);
     }
 }

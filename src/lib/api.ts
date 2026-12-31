@@ -457,6 +457,8 @@ export interface StoreStatus {
   syncing: boolean;
   error: string | null;
   fix: Fix | null;
+  /** A lista de instalados da loja neste PC não pôde ser usada. */
+  unread: "broken" | "missing" | null;
 }
 
 export interface FoundStore {
