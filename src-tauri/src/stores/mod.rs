@@ -75,16 +75,70 @@ pub async fn games(
     }
 }
 
-pub fn installed(store: Store) -> Result<InstalledMap> {
+/// Como foi a leitura da lista de instalados de uma loja. O texto é o motivo, para o
+/// registro de erros: nunca leva caminho nem nome de pessoa.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ListState {
+    /// Lida, mesmo sem nenhum jogo.
+    Ok,
+    /// Banco em uso: passageiro, nada muda.
+    Busy,
+    /// A lista existe, mas nada nela pôde ser entendido.
+    Broken(&'static str),
+    /// O programa da loja está no PC, mas a lista não está onde se espera.
+    Missing(&'static str),
+}
+
+#[derive(Debug)]
+pub struct Reading {
+    pub games: InstalledMap,
+    pub state: ListState,
+}
+
+impl Reading {
+    fn new(games: InstalledMap, state: ListState) -> Self {
+        Self { games, state }
+    }
+
+    fn empty(state: ListState) -> Self {
+        Self::new(InstalledMap::new(), state)
+    }
+}
+
+/// A leitura de um banco SQLite de loja.
+fn from_database(read: Result<InstalledMap>) -> Reading {
+    use rusqlite::ErrorCode::{DatabaseBusy, DatabaseLocked};
+    match read {
+        Ok(games) => Reading::new(games, ListState::Ok),
+        Err(Error::Database(e))
+            if matches!(e.sqlite_error_code(), Some(DatabaseBusy | DatabaseLocked)) =>
+        {
+            Reading::empty(ListState::Busy)
+        }
+        Err(_) => Reading::empty(ListState::Broken("erro ao abrir ou consultar o banco")),
+    }
+}
+
+pub fn read(store: Store) -> Reading {
     match store {
-        Store::Steam => Ok(steam::root()
-            .map(|root| steam::installed(&root))
-            .unwrap_or_default()),
-        Store::Gog => gog::installed(),
-        Store::Epic => epic::installed(),
-        Store::Amazon => amazon::installed(),
-        Store::Itch => itch::installed(),
-        Store::Manual => Ok(InstalledMap::new()),
+        Store::Steam => steam::read(steam::root().as_deref()),
+        Store::Gog => gog::read(),
+        Store::Epic => epic::read(opens("com.epicgames.launcher")),
+        Store::Amazon => amazon::read(opens("amazon-games")),
+        Store::Itch => itch::read(opens("itch")),
+        Store::Manual => Reading::empty(ListState::Ok),
+    }
+}
+
+/// Só os jogos, para quem conta ou diagnostica.
+pub fn installed(store: Store) -> Result<InstalledMap> {
+    let reading = read(store);
+    match reading.state {
+        ListState::Broken(reason) => Err(Error::Response {
+            store,
+            reason: reason.into(),
+        }),
+        _ => Ok(reading.games),
     }
 }
 

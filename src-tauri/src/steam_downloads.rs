@@ -10,9 +10,10 @@ use tauri::{AppHandle, Manager};
 
 use crate::db::Database;
 use crate::error::Result;
-use crate::library::{self, InstalledMap, Store};
+use crate::library::{self, Store};
 use crate::stores::steam::{self, Manifest};
-use crate::{install, logs, sync};
+use crate::stores::{ListState, Reading};
+use crate::{install, installs, logs, sync};
 
 const BUSY: Duration = Duration::from_secs(2);
 const IDLE: Duration = Duration::from_secs(10);
@@ -52,16 +53,11 @@ fn check(app: &AppHandle) -> Result<bool> {
     if library::account(&db.lock(), Store::Steam)?.is_none() {
         return Ok(false);
     }
-    let games = steam::manifests(&root);
+    let (games, state) = steam::scan(&root);
     let progress: Vec<f64> = games.iter().map(progress).collect();
     let conn = db.lock();
     let changed = follow(&conn, &games, &progress)?;
-    let installed: InstalledMap = games
-        .into_iter()
-        .filter(Manifest::is_installed)
-        .map(|game| (game.id, game.installed))
-        .collect();
-    let library = library::update_installed(&conn, Store::Steam, &installed)?;
+    let library = mark_installed(&conn, games, state)?;
     let busy = conn.query_row(
         "SELECT EXISTS (SELECT 1 FROM downloads d JOIN copies c ON c.id = d.copy_id
                          WHERE c.store = 'steam' AND d.state IN ('queued', 'running'))",
@@ -76,6 +72,17 @@ fn check(app: &AppHandle) -> Result<bool> {
         sync::announce(app);
     }
     Ok(busy)
+}
+
+/// Marca o que está instalado; com a lista ruim, preserva o que já estava. A situação
+/// da lista fica para quem a registra: a sincronização e a volta à janela.
+fn mark_installed(conn: &Connection, games: Vec<Manifest>, state: ListState) -> Result<bool> {
+    let reading = Reading {
+        games: steam::installed(games),
+        state,
+    };
+    let (installed, _) = installs::reconcile(conn, Store::Steam, reading)?;
+    library::update_installed(conn, Store::Steam, &installed)
 }
 
 fn folder_size(path: &Path) -> u64 {
@@ -191,7 +198,7 @@ fn follow(conn: &Connection, games: &[Manifest], progress: &[f64]) -> Result<boo
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::library::{Imported, Installed};
+    use crate::library::{Imported, Installed, InstalledMap};
 
     fn manifest(flags: u32) -> Manifest {
         Manifest {
@@ -265,6 +272,43 @@ mod tests {
         )
         .unwrap();
         assert!(follow(conn, &[], &[]).unwrap());
+    }
+
+    #[test]
+    fn a_bad_steam_list_keeps_what_is_installed() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Database::open(&dir.path().join("t.db")).unwrap();
+        let conn = &mut *db.lock();
+        library::save_account(conn, Store::Steam, "a", None).unwrap();
+        let account = library::account(conn, Store::Steam).unwrap().unwrap();
+        let game = Imported {
+            store_game_id: "10".into(),
+            title: "Balatro".into(),
+            ..Imported::default()
+        };
+        let here = InstalledMap::from([(
+            "10".to_owned(),
+            Installed {
+                path: dir.path().display().to_string(),
+                ..Installed::default()
+            },
+        )]);
+        library::import(conn, Store::Steam, account.id, &[game], &here).unwrap();
+        let apps = dir.path().join("steamapps");
+        std::fs::create_dir(&apps).unwrap();
+        let mark = |conn: &Connection| {
+            let (games, state) = steam::scan(dir.path());
+            mark_installed(conn, games, state).unwrap()
+        };
+
+        // Sem o libraryfolders.vdf, e depois com um manifesto ilegível.
+        assert!(!mark(conn));
+        std::fs::write(apps.join("appmanifest_10.acf"), "lixo").unwrap();
+        assert!(!mark(conn));
+        // Com a lista boa e sem o jogo, desmarca como sempre.
+        std::fs::remove_file(apps.join("appmanifest_10.acf")).unwrap();
+        std::fs::write(apps.join("libraryfolders.vdf"), "\"libraryfolders\" { }").unwrap();
+        assert!(mark(conn));
     }
 
     #[test]

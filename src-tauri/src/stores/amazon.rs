@@ -6,7 +6,7 @@ use rusqlite::{Connection, OpenFlags};
 use serde::Deserialize;
 use tauri::{AppHandle, Url};
 
-use super::{Identity, LIST_TIMEOUT, LOGIN_TIMEOUT, parse};
+use super::{Identity, LIST_TIMEOUT, LOGIN_TIMEOUT, ListState, Reading, parse};
 use crate::error::{Error, Result};
 use crate::library::{Imported, Installed, InstalledMap, Store};
 use crate::login::{self, Finish, Login};
@@ -144,11 +144,22 @@ fn to_imported(Entitlement { product }: Entitlement) -> Option<Imported> {
     })
 }
 
-pub fn installed() -> Result<InstalledMap> {
-    let Some(data) = super::env_dir("LOCALAPPDATA") else {
-        return Ok(InstalledMap::new());
-    };
-    read_database(&data.join("Amazon Games/Data/Games/Sql/GameInstallInfo.sqlite"))
+pub fn read(program: bool) -> Reading {
+    let database = super::env_dir("LOCALAPPDATA")
+        .map(|data| data.join("Amazon Games/Data/Games/Sql/GameInstallInfo.sqlite"));
+    read_list(database.as_deref(), program)
+}
+
+fn read_list(database: Option<&Path>, program: bool) -> Reading {
+    if !program {
+        // Sem o programa, o que sobrou dele não gera aviso.
+        let games = database.and_then(|path| read_database(path).ok());
+        return Reading::new(games.unwrap_or_default(), ListState::Ok);
+    }
+    match database.filter(|path| path.is_file()) {
+        Some(path) => super::from_database(read_database(path)),
+        None => Reading::empty(ListState::Missing("o banco do Amazon Games não existe")),
+    }
 }
 
 fn read_database(path: &Path) -> Result<InstalledMap> {
@@ -212,5 +223,27 @@ mod tests {
             .unwrap();
         let games = read_database(&path).unwrap();
         assert_eq!((games.len(), games["a"].path.as_str()), (1, "D:\\A"));
+    }
+
+    #[test]
+    fn tells_when_the_database_cannot_be_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("x.sqlite");
+        let read = |program| read_list(Some(&path), program).state;
+        assert!(matches!(read(true), ListState::Missing(_)));
+        assert_eq!(read(false), ListState::Ok);
+
+        let conn = Connection::open(&path).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE DbSet (Id TEXT, InstallDirectory TEXT, Installed INTEGER);",
+        )
+        .unwrap();
+        assert_eq!(read(true), ListState::Ok);
+
+        conn.execute_batch("BEGIN EXCLUSIVE").unwrap();
+        assert_eq!(read(true), ListState::Busy);
+        conn.execute_batch("ROLLBACK; DROP TABLE DbSet;").unwrap();
+        assert!(matches!(read(true), ListState::Broken(_)));
+        assert_eq!(read(false), ListState::Ok);
     }
 }

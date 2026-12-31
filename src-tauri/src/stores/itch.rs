@@ -12,7 +12,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Url};
 
-use super::{HTTP, Identity, get_json};
+use super::{HTTP, Identity, ListState, Reading, get_json};
 use crate::credentials::{self, SystemVault};
 use crate::error::{Error, Result};
 use crate::library::{Imported, Installed, InstalledMap, Store};
@@ -215,11 +215,21 @@ pub async fn games() -> Result<Vec<Imported>> {
     Ok(games)
 }
 
-pub fn installed() -> Result<InstalledMap> {
-    let Some(data) = super::env_dir("APPDATA") else {
-        return Ok(InstalledMap::new());
+pub fn read(program: bool) -> Reading {
+    let database = super::env_dir("APPDATA").map(|data| data.join("itch/db/butler.db"));
+    read_list(database.as_deref(), program)
+}
+
+fn read_list(database: Option<&Path>, program: bool) -> Reading {
+    let Some(path) = database else {
+        return Reading::empty(ListState::Ok);
     };
-    read_database(&data.join("itch/db/butler.db"))
+    let reading = super::from_database(read_database(path));
+    if program {
+        reading
+    } else {
+        Reading::new(reading.games, ListState::Ok)
+    }
 }
 
 fn read_database(path: &Path) -> Result<InstalledMap> {
@@ -334,5 +344,16 @@ mod tests {
         assert_eq!(installed.len(), 1);
         assert_eq!(installed["7"].size_bytes, Some(10));
         assert!(read_database(&dir.path().join("x.db")).unwrap().is_empty());
+    }
+
+    #[test]
+    fn tells_when_the_database_cannot_be_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("butler.db");
+        let read = |program| read_list(Some(&path), program).state;
+        assert_eq!(read(true), ListState::Ok);
+        std::fs::write(&path, "isto não é um banco").unwrap();
+        assert!(matches!(read(true), ListState::Broken(_)));
+        assert_eq!(read(false), ListState::Ok);
     }
 }

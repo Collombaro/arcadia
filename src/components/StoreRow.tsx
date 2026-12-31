@@ -88,6 +88,12 @@ export function StoreRow({ status, prominent }: { status: StoreStatus; /** Conec
       )}
       {form && store === "steam" && <SteamForm onClose={() => setForm(false)} />}
       {form && store === "epic" && <EpicForm onClose={() => setForm(false)} />}
+      {connected && status.unread === "broken" && (
+        <div className="pt-2">
+          <ErrorText>{unreadText(store, status.unread)}</ErrorText>
+        </div>
+      )}
+      {connected && status.unread === "missing" && <p className="pt-2 text-sm text-soft">{unreadText(store, status.unread)}</p>}
       {problem && !form && !busy && (
         <div className="pt-2">
           <ErrorText>{problem}</ErrorText>
@@ -105,6 +111,18 @@ export function LoginControls() {
       <TextButton onClick={() => void api.cancelLogin()}>{t("Cancelar")}</TextButton>
     </>
   );
+}
+
+function unreadText(store: Store, unread: "broken" | "missing") {
+  const nome = STORE_NAME[store];
+  if (unread === "broken") {
+    const text = t("Não consegui ler os jogos instalados da {nome}. Alguns podem aparecer como não instalados.", { nome });
+    return store === "steam" ? `${text} ${t("Abra a Steam uma vez e volte aqui.")}` : text;
+  }
+  if (store === "steam") {
+    return `${t("Não achei a lista de jogos instalados da {nome} neste PC.", { nome })} ${t("Abra a Steam uma vez e volte aqui.")}`;
+  }
+  return t("Não achei a lista de jogos instalados da {nome} neste PC. Se você tem jogos dela baixados, abra o jogo na Arcádia e aponte a pasta.", { nome });
 }
 
 function describe({ connected, busy, username, games, lastSyncAt }: StoreStatus): ReactNode {

@@ -16,7 +16,7 @@ use crate::library;
 use crate::library::Store;
 use crate::logs;
 use crate::metadata;
-use crate::stores::{self, Identity};
+use crate::stores::{self, Identity, ListState};
 
 /// Avisa a interface que contas, jogos ou o andamento mudaram.
 const EVENT: &str = "library-changed";
@@ -32,6 +32,15 @@ pub struct SyncStatus {
     syncing: bool,
     error: Option<String>,
     fix: Option<Fix>,
+    /// A lista de instalados da loja neste PC não pôde ser usada.
+    unread: Option<Unread>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Unread {
+    Broken,
+    Missing,
 }
 
 pub struct SyncState {
@@ -84,10 +93,32 @@ impl SyncState {
             *status = SyncStatus {
                 busy: false,
                 syncing: false,
+                unread: status.unread,
                 fix: error.as_ref().and_then(Error::fix),
                 error: error.map(|e| e.to_string()),
             }
         });
+    }
+
+    /// Guarda a situação da última leitura local e registra quando ela piora. Diz se mudou.
+    pub fn record(&self, store: Store, state: &ListState) -> bool {
+        let (unread, reason) = match state {
+            ListState::Busy => return false,
+            ListState::Ok => (None, None),
+            ListState::Broken(reason) => (Some(Unread::Broken), Some(reason)),
+            ListState::Missing(reason) => (Some(Unread::Missing), Some(reason)),
+        };
+        let changed = self.with(store, |status| {
+            std::mem::replace(&mut status.unread, unread) != unread
+        });
+        if let Some(reason) = reason.filter(|_| changed) {
+            logs::error(&format!("jogos instalados da {store}"), reason);
+        }
+        changed
+    }
+
+    fn forget_unread(&self, store: Store) {
+        self.with(store, |status| status.unread = None);
     }
 
     fn with<T>(&self, store: Store, f: impl FnOnce(&mut SyncStatus) -> T) -> T {
@@ -182,12 +213,14 @@ async fn sync(app: &AppHandle, store: Store) -> Result<()> {
     };
     let with_cover = library::ids_with_cover(&db.lock(), account.id)?;
     let family = library::family_games(&db.lock(), account.id)?;
-    let games = stores::games(app, store, &account.external_id, &with_cover, family).await?;
-    let installed =
-        tauri::async_runtime::spawn_blocking(move || stores::installed(store)).await??;
-    let mut installed = installed;
-    installs::merge(&db.lock(), store, &mut installed)?;
-    library::import(&mut db.lock(), store, account.id, &games, &installed)
+    let games = stores::games(app, store, &account.external_id, &with_cover, family).await;
+    // Lida mesmo que a lista online tenha falhado: a situação dela não depende da internet.
+    let reading = tauri::async_runtime::spawn_blocking(move || stores::read(store)).await?;
+    let (installed, state) = installs::reconcile(&db.lock(), store, reading)?;
+    if app.state::<SyncState>().record(store, &state) {
+        announce(app);
+    }
+    library::import(&mut db.lock(), store, account.id, &games?, &installed)
 }
 
 fn save(app: &AppHandle, store: Store, identity: &Identity) -> Result<()> {
@@ -239,7 +272,9 @@ pub async fn disconnect(app: &AppHandle, store: Store) -> Result<()> {
             .execute("DELETE FROM installs WHERE store = 'manual'", [])?;
     }
     stores::log_out(app, store).await?;
-    library::remove_account(&mut app.state::<Database>().lock(), store)
+    library::remove_account(&mut app.state::<Database>().lock(), store)?;
+    app.state::<SyncState>().forget_unread(store);
+    Ok(())
 }
 
 #[cfg(test)]
@@ -272,6 +307,20 @@ mod tests {
         assert!(state.settled());
         state.claim(Store::Gog, false).unwrap();
         assert!(state.settled());
+    }
+
+    #[test]
+    fn the_list_situation_survives_a_sync_and_reports_changes() {
+        let state = SyncState::new(false);
+        assert!(state.record(Store::Epic, &ListState::Broken("x")));
+        assert!(!state.record(Store::Epic, &ListState::Broken("x")));
+        assert!(!state.record(Store::Epic, &ListState::Busy));
+        state.claim(Store::Epic, true).unwrap();
+        state.release(Store::Epic, None);
+        assert_eq!(state.status(Store::Epic).unread, Some(Unread::Broken));
+        assert!(state.record(Store::Epic, &ListState::Missing("x")));
+        assert!(state.record(Store::Epic, &ListState::Ok));
+        assert_eq!(state.status(Store::Epic).unread, None);
     }
 
     #[test]

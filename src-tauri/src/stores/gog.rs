@@ -7,9 +7,9 @@ use serde::Deserialize;
 use serde_json::Value;
 use tauri::{AppHandle, Url};
 
-use super::{HTTP, Identity, LOGIN_TIMEOUT, get_json, parse};
+use super::{HTTP, Identity, LOGIN_TIMEOUT, ListState, Reading, get_json, parse};
 use crate::error::{Error, Result};
-use crate::library::{Imported, InstalledMap, Store};
+use crate::library::{Imported, Store};
 use crate::login::{self, Finish, Login};
 use crate::logs;
 use crate::session;
@@ -279,17 +279,19 @@ fn to_imported(product: Product, release: Release) -> Imported {
 
 /// O instalador da GOG, com ou sem Galaxy, registra cada jogo no Windows.
 #[cfg(windows)]
-pub fn installed() -> Result<InstalledMap> {
-    use crate::library::Installed;
+pub fn read() -> Reading {
+    use crate::library::{Installed, InstalledMap};
     use winreg::{RegKey, enums::HKEY_LOCAL_MACHINE};
 
     let mut games = InstalledMap::new();
     let Ok(root) =
         RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey("SOFTWARE\\WOW6432Node\\GOG.com\\Games")
     else {
-        return Ok(games);
+        return Reading::new(games, ListState::Ok);
     };
+    let (mut keys, mut with_path) = (0, 0);
     for id in root.enum_keys().flatten() {
+        keys += 1;
         let Ok(key) = root.open_subkey(&id) else {
             continue;
         };
@@ -298,6 +300,7 @@ pub fn installed() -> Result<InstalledMap> {
                 .ok()
                 .filter(|v| !v.is_empty())
         };
+        with_path += usize::from(text("path").is_some());
         // `dependsOn` preenchido é DLC. A pasta some quando o jogo é apagado à mão.
         let Some(path) = text("path").filter(|path| std::path::Path::new(path).is_dir()) else {
             continue;
@@ -313,12 +316,22 @@ pub fn installed() -> Result<InstalledMap> {
             );
         }
     }
-    Ok(games)
+    Reading::new(games, list_state(keys, with_path))
 }
 
 #[cfg(not(windows))]
-pub fn installed() -> Result<InstalledMap> {
-    Ok(InstalledMap::new())
+pub fn read() -> Reading {
+    Reading::empty(ListState::Ok)
+}
+
+/// Sem jogo instalado a chave não existe, então a lista nunca "falta".
+#[cfg(any(windows, test))]
+fn list_state(keys: usize, with_path: usize) -> ListState {
+    if keys > 0 && with_path == 0 {
+        ListState::Broken("nenhum jogo no registro do Windows tem a pasta")
+    } else {
+        ListState::Ok
+    }
 }
 
 #[cfg(test)]
@@ -385,5 +398,12 @@ mod tests {
             Some("https://images.gog.com/a.jpg?namespace=gamesdb")
         );
         assert_eq!(game.hero_url, None);
+    }
+
+    #[test]
+    fn warns_only_when_no_game_key_has_a_folder() {
+        assert_eq!(list_state(0, 0), ListState::Ok);
+        assert_eq!(list_state(3, 1), ListState::Ok);
+        assert!(matches!(list_state(3, 0), ListState::Broken(_)));
     }
 }

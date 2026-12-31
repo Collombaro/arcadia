@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { api, Problem, type Fix, type Game, type LaunchCopy, type Room, type Store } from "./api";
+import { api, onLibraryChanged, Problem, type Fix, type Game, type LaunchCopy, type Room, type Store } from "./api";
 import { downloadDetail, downloadLabel, useDownload, waitingReason } from "./downloads";
 import { duration, isInstalled, size } from "./format";
 import { t } from "./i18n";
 import { usePlaying } from "./playing";
 import { STORE_NAME } from "./stores";
+import { useQuery } from "./useQuery";
 
 export const FIX_LABEL: Record<Fix, string> = {
   login: t("Entrar de novo"),
@@ -61,6 +62,9 @@ interface Options {
 
 /** O que dá para fazer com o jogo agora. Vale para a página do jogo e para a Vitrine. */
 export function useGameAction({ game, store, copies }: Options) {
+  const summary = useQuery(api.librarySummary);
+  const { reload } = summary;
+  useEffect(() => onLibraryChanged(reload), [reload]);
   const download = useDownload(game?.id ?? 0, store);
   const open = usePlaying(game?.id ?? 0, store);
   const [busy, setBusy] = useState(false);
@@ -290,6 +294,13 @@ export function useGameAction({ game, store, copies }: Options) {
     }
   }
 
+  /** A pessoa mostra onde o jogo está. */
+  const locate = (copy: LaunchCopy) =>
+    run(async () => {
+      const path = await api.pickFolder(copy.path);
+      return path ? api.importFolder(copy.copyId, path) : undefined;
+    }, copy);
+
   function lost(copy: LaunchCopy): GameAction {
     const lines = [copy.store === "manual" ? t("Programa não encontrado") : t("Pasta não encontrada"), copy.path ?? ""].filter(Boolean);
     const gone = {
@@ -304,11 +315,7 @@ export function useGameAction({ game, store, copies }: Options) {
     }
     return {
       label: t("Apontar a pasta"),
-      press: () =>
-        run(async () => {
-          const path = await api.pickFolder(copy.path);
-          return path ? api.importFolder(copy.copyId, path) : undefined;
-        }, copy),
+      press: () => locate(copy),
       problem: true,
       lines,
       others: [{ label: FIX_LABEL.reinstall, run: () => run(() => api.reinstall(copy.copyId), copy) }, gone],
@@ -334,12 +341,24 @@ export function useGameAction({ game, store, copies }: Options) {
 
   function absent(copy: LaunchCopy): GameAction {
     if (copy.store === "manual") return lost(copy);
+    const action = install(copy);
+    const unread = summary.data?.stores.some((s) => s.store === copy.store && s.unread);
+    if (!unread || !OWN_INSTALL.has(copy.store)) return action;
+    const line = t("Não consegui ler os instalados. Já está no PC? Aponte a pasta.");
+    return {
+      ...action,
+      lines: [...action.lines, line],
+      others: [{ label: t("Apontar a pasta"), run: () => locate(copy) }, ...action.others],
+    };
+  }
+
+  function install(copy: LaunchCopy): GameAction {
     const label = t("Instalar pela {nome}", { nome: STORE_NAME[copy.store] });
-    const install = (copy: LaunchCopy) => run(() => api.enqueue(copy.copyId, "install"), copy);
+    const enqueue = (copy: LaunchCopy) => run(() => api.enqueue(copy.copyId, "install"), copy);
     const others = own
       .filter((other, at) => other.store !== copy.store && own.findIndex((c) => c.store === other.store) === at)
-      .map((other) => ({ label: t("Instalar pela {nome}", { nome: STORE_NAME[other.store] }), run: () => install(other) }));
-    const action = { label, press: () => install(copy), others, installs: true };
+      .map((other) => ({ label: t("Instalar pela {nome}", { nome: STORE_NAME[other.store] }), run: () => enqueue(other) }));
+    const action = { label, press: () => enqueue(copy), others, installs: true };
     if (copy.store === "steam") return { ...action, lines: [t("A Steam abre e pergunta onde guardar.")] };
     if (copy.store === "itch") return { ...action, lines: [t("A instalação é pelo app da itch.io.")] };
 
